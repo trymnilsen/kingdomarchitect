@@ -28,6 +28,15 @@ async function bootstrap() {
     }
 }
 
+async function registerServiceWorker() {
+    // Missing outside secure contexts, e.g. plain http over the LAN.
+    if (!("serviceWorker" in navigator)) {
+        log.info("Service workers unavailable, offline play disabled");
+        return;
+    }
+    await navigator.serviceWorker.register("sw.js");
+}
+
 document.addEventListener(
     "DOMContentLoaded",
     () => {
@@ -37,3 +46,10 @@ document.addEventListener(
     },
     false,
 );
+
+// After load, so precaching does not compete with the game's own downloads.
+window.addEventListener("load", () => {
+    registerServiceWorker().catch((err) => {
+        log.error("Failed to register service worker", { error: err });
+    });
+});

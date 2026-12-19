@@ -8,8 +8,8 @@
     "license": "Kingdom Architect Source-Available License (KASAL-1.0)",
     "homepage": "https://github.com/trymnilsen/kingdomarchitect#readme",
     "scripts": {
-        "build": "tsc && rollup -c",
-        "build:tsc": "tsc",
+        "build": "npm run build:tsc && rollup -c",
+        "build:tsc": "tsc && tsc -p ts/serviceworker",
         "bundle": "rollup -c",
         "serve": "node ts/tool/dev-server.ts",
         "spritepack": "tsc && node build/tool/spritepack/spritePack.js && npm run build",

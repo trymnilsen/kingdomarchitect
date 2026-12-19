@@ -35,6 +35,17 @@ export default [
         },
     },
     {
+        // Served from the root so its scope covers the whole site.
+        input: "build/serviceworker/serviceWorker.js",
+        plugins: [sourcemaps()],
+        output: {
+            sourcemap: true,
+            file: "public/sw.js",
+            format: "iife",
+            sourcemapPathTransform: createSourcePathTransformer("sw:///"),
+        },
+    },
+    {
         input: "build/src/devtools/characterbuilder/main.js",
         plugins: [sourcemaps()],
         output: {
