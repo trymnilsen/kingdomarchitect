@@ -101,11 +101,20 @@ async function packSprites(sprites: PackableSprite[]) {
         border: 0,
     };
 
-    const packer = new MaxRectsPacker(1024, 1024, 0, options);
-    for (let i = 0; i < sprites.length; i++) {
-        const sprite = sprites[i];
-        //Index is used as data
-        packer.add(sprite.definition.w, sprite.definition.h, i);
+    const packer = new MaxRectsPacker<PackedRect<PackableSprite>>(
+        1024,
+        1024,
+        0,
+        options,
+    );
+    for (const sprite of sprites) {
+        packer.add({
+            width: sprite.definition.w,
+            height: sprite.definition.h,
+            x: 0,
+            y: 0,
+            source: sprite,
+        });
     }
     const binNames: { name: string; filename: string }[] = [];
     const packedSprites: { [name: string]: PackedSprite } = {};
@@ -118,7 +127,7 @@ async function packSprites(sprites: PackableSprite[]) {
         // look up the pixel in the source image based on the frame and write
         // it to the new sheet with the position of the packed rectangle
         for (const rect of bin.rects) {
-            const packedSprite = sprites[rect.data];
+            const packedSprite = rect.source;
             const png = readPng(packedSprite.filename);
             if (!png) {
                 throw new Error(
@@ -324,19 +333,21 @@ async function extractSprite(
 
     const frames = getSpriteFrames(spriteDefinition);
 
-    const packer = new MaxRectsPacker(
+    const packer = new MaxRectsPacker<PackedRect<Rectangle>>(
         spriteDefinition.w * frames.length,
         spriteDefinition.h,
         0,
         options,
     );
 
-    for (let i = 0; i < frames.length; i++) {
-        const frame = frames[i];
-        //Add the frame to the packer. The last argument is data passed on
-        //so that we later can look up which frame the packed
-        //rectangle is related to
-        packer.add(frame.w, frame.h, i);
+    for (const frame of frames) {
+        packer.add({
+            width: frame.w,
+            height: frame.h,
+            x: 0,
+            y: 0,
+            source: frame,
+        });
     }
 
     if (packer.bins.length > 1) {
@@ -351,7 +362,7 @@ async function extractSprite(
     // look up the pixel in the source image based on the frame and write it
     // to the new sheet with the position of the packed rectangle
     for (const packedRectangle of bin.rects) {
-        const packedFrame = frames[packedRectangle.data];
+        const packedFrame = packedRectangle.source;
         for (let x = 0; x < packedRectangle.width; x++) {
             for (let y = 0; y < packedRectangle.height; y++) {
                 const xInSourceImage = packedFrame.x + x;
@@ -424,6 +435,14 @@ type Rectangle = {
     y: number;
     w: number;
     h: number;
+};
+
+type PackedRect<T> = {
+    width: number;
+    height: number;
+    x: number;
+    y: number;
+    source: T;
 };
 
 type PackableSprite = {
