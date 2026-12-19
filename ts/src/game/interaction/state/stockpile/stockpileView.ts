@@ -3,7 +3,10 @@ import {
     createComponent,
     type ComponentDescriptor,
 } from "../../../../ui/declarative/ui.ts";
-import { uiBookLayout } from "../../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../../ui/declarative/uiBookLayout.ts";
 import type { InventoryComponent } from "../../../component/inventoryComponent.ts";
 import {
     getStockpileFreeSpace,
@@ -39,46 +42,57 @@ export type StockpileViewProps = {
 };
 
 export const stockpileView = createComponent<StockpileViewProps>(
-    ({ props }) => {
+    ({ props, withState }) => {
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
+            UIBookLayoutPage.Left,
+        );
         const used = getStockpileUsedSpace(props.inventory);
         const full =
             getStockpileFreeSpace(props.stockpile, props.inventory) <= 0;
 
-        const leftPage: ComponentDescriptor =
-            props.selectedTab === 0
-                ? inventoryGridPage({
-                      inventory: props.inventory,
-                      selectedIndex: props.selectedItemIndex,
-                      onSelect: props.onSelectInventoryItem,
-                  })
-                : preferredAmountsListPage({
-                      stockpile: props.stockpile,
-                      inventory: props.inventory,
-                      stockpileEntityId: props.stockpileEntityId,
-                      selectedItemId: props.selectedPreferredItemId,
-                      filterText: props.filterText,
-                      page: props.preferredPage,
-                      onSelectItem: props.onSelectPreferredItem,
-                      onFilterTap: props.onFilterTap,
-                      onClearFilter: props.onClearFilter,
-                      onPageChange: props.onPageChange,
-                      onAmountChange: props.onAmountChange,
-                  });
-
-        const rightPage: ComponentDescriptor =
-            props.selectedTab === 0
-                ? itemDetailsPage({ item: props.selectedItem })
-                : preferredAmountDetailsPage({
-                      stockpile: props.stockpile,
-                      inventory: props.inventory,
-                      selectedItemId: props.selectedPreferredItemId,
-                      onClear: props.onClearPreferredAmount,
-                  });
+        let leftPage: ComponentDescriptor;
+        let rightPage: ComponentDescriptor;
+        if (props.selectedTab === 0) {
+            leftPage = inventoryGridPage({
+                inventory: props.inventory,
+                selectedIndex: props.selectedItemIndex,
+                onSelect: (index) => {
+                    props.onSelectInventoryItem(index);
+                    setActivePage(UIBookLayoutPage.Right);
+                },
+            });
+            rightPage = itemDetailsPage({ item: props.selectedItem });
+        } else {
+            leftPage = preferredAmountsListPage({
+                stockpile: props.stockpile,
+                inventory: props.inventory,
+                stockpileEntityId: props.stockpileEntityId,
+                selectedItemId: props.selectedPreferredItemId,
+                filterText: props.filterText,
+                page: props.preferredPage,
+                onSelectItem: (itemId) => {
+                    props.onSelectPreferredItem(itemId);
+                    setActivePage(UIBookLayoutPage.Right);
+                },
+                onFilterTap: props.onFilterTap,
+                onClearFilter: props.onClearFilter,
+                onPageChange: props.onPageChange,
+                onAmountChange: props.onAmountChange,
+            });
+            rightPage = preferredAmountDetailsPage({
+                stockpile: props.stockpile,
+                inventory: props.inventory,
+                selectedItemId: props.selectedPreferredItemId,
+                onClear: props.onClearPreferredAmount,
+            });
+        }
 
         return uiScaffold({
             content: uiBookLayout({
                 leftPage,
                 rightPage,
+                activePage,
+                onActivePageChange: setActivePage,
                 tabs: [
                     {
                         icon: spriteRefs.book_grid_item,

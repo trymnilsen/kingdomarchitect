@@ -25,7 +25,10 @@ import {
     createComponent,
     type ComponentDescriptor,
 } from "../../../../../ui/declarative/ui.ts";
-import { uiBookLayout } from "../../../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../../../ui/declarative/uiBookLayout.ts";
 import { uiScaffold } from "../../../view/uiScaffold.ts";
 import { uiBox } from "../../../../../ui/declarative/uiBox.ts";
 import { uiButton } from "../../../../../ui/declarative/uiButton.ts";
@@ -306,6 +309,8 @@ const buildingBookLayout = createComponent<{
     selectedTab: number;
     unmetSpecial: readonly SpecialRequirement[];
     onItemTap?: (item: InventoryItem) => void;
+    activePage: UIBookLayoutPage;
+    onActivePageChange: (page: UIBookLayoutPage) => void;
 }>(({ props }) => {
     const masterView = buildingMasterView({
         buildings: props.activeBuildings,
@@ -322,6 +327,8 @@ const buildingBookLayout = createComponent<{
     return uiBookLayout({
         leftPage: masterView,
         rightPage: detailsView,
+        activePage: props.activePage,
+        onActivePageChange: props.onActivePageChange,
         tabs: [
             {
                 icon: spriteRefs.wood_resource,
@@ -361,6 +368,9 @@ export class BuildingState extends InteractionState {
     private _activeBuildings: Building[] = [];
     private _selectedBuilding: Building;
     private _selectedTab: number = 0;
+    // The view unmounts while the item source state covers this state. Held
+    // here, the book reopens on the page it was on.
+    private _activePage: UIBookLayoutPage = UIBookLayoutPage.Left;
     private _buildingPosition: Point;
     /** Building id the cached unmet-requirement list was computed for. */
     private _unmetSpecialFor: string | null = null;
@@ -385,6 +395,10 @@ export class BuildingState extends InteractionState {
             unmetSpecial: this.unmetSpecialRequirements(),
             onItemTap: (item) => {
                 this.context.stateChanger.push(new ItemSourceState(item));
+            },
+            activePage: this._activePage,
+            onActivePageChange: (page) => {
+                this._activePage = page;
             },
         });
 
@@ -472,5 +486,6 @@ export class BuildingState extends InteractionState {
 
     private setActiveBuilding(index: number) {
         this._selectedBuilding = this._activeBuildings[index];
+        this._activePage = UIBookLayoutPage.Right;
     }
 }

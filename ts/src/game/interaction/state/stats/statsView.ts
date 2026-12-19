@@ -6,7 +6,10 @@ import {
     subTitleTextStyle,
 } from "../../../../rendering/text/textStyle.ts";
 import { createComponent } from "../../../../ui/declarative/ui.ts";
-import { uiBookLayout } from "../../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../../ui/declarative/uiBookLayout.ts";
 import { uiBox } from "../../../../ui/declarative/uiBox.ts";
 import { uiButton } from "../../../../ui/declarative/uiButton.ts";
 import {
@@ -44,7 +47,10 @@ const statLabels: Record<StatType, string> = {
 };
 
 export const statsView = createComponent<StatsViewProps>(
-    ({ props }) => {
+    ({ props, withState }) => {
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
+            UIBookLayoutPage.Left,
+        );
         const resolved = getStats(props.entity);
 
         const leftPage = uiColumn({
@@ -64,7 +70,10 @@ export const statsView = createComponent<StatsViewProps>(
                         width: fillUiSize,
                         height: wrapUiSize,
                         padding: 6,
-                        onTap: () => props.onStatSelected(stat),
+                        onTap: () => {
+                            props.onStatSelected(stat);
+                            setActivePage(UIBookLayoutPage.Right);
+                        },
                         background:
                             props.selectedStat === stat
                                 ? ninePatchBackground({
@@ -106,6 +115,8 @@ export const statsView = createComponent<StatsViewProps>(
             content: uiBookLayout({
                 leftPage,
                 rightPage,
+                activePage,
+                onActivePageChange: setActivePage,
             }),
             leftButtons: [
                 {

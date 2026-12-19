@@ -37,7 +37,7 @@ export type InventoryViewProps = {
 
 export const inventoryView = createComponent<InventoryViewProps>(
     ({ props, withState }) => {
-        const [currentPage, setCurrentPage] = withState<UIBookLayoutPage>(
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
             UIBookLayoutPage.Left,
         );
 
@@ -61,7 +61,7 @@ export const inventoryView = createComponent<InventoryViewProps>(
                     isSelected: key === selectedKey,
                     onTap: () => {
                         props.onSelect(key);
-                        setCurrentPage(UIBookLayoutPage.Right);
+                        setActivePage(UIBookLayoutPage.Right);
                     },
                 });
             },
@@ -101,8 +101,8 @@ export const inventoryView = createComponent<InventoryViewProps>(
         const book = uiBookLayout({
             leftPage,
             rightPage,
-            currentPage,
-            onPageChange: (page) => setCurrentPage(page),
+            activePage,
+            onActivePageChange: setActivePage,
         });
 
         const onEquip = props.onEquip;

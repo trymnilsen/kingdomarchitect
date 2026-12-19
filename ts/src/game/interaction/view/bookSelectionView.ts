@@ -5,7 +5,10 @@ import {
     createComponent,
     type ComponentDescriptor,
 } from "../../../ui/declarative/ui.ts";
-import { uiBookLayout } from "../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../ui/declarative/uiBookLayout.ts";
 import { uiBox } from "../../../ui/declarative/uiBox.ts";
 import { uiButton } from "../../../ui/declarative/uiButton.ts";
 import { uiImage } from "../../../ui/declarative/uiImage.ts";
@@ -168,6 +171,9 @@ export const bookSelectionView = createComponent<BookSelectionViewProps>(
         const [selectedIndex, setSelectedIndex] = withState(
             props.selectedIndex,
         );
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
+            UIBookLayoutPage.Left,
+        );
 
         const masterView = createMasterView(
             props.entries,
@@ -176,6 +182,7 @@ export const bookSelectionView = createComponent<BookSelectionViewProps>(
             (index: number) => {
                 setSelectedIndex(index);
                 props.onSelected(index);
+                setActivePage(UIBookLayoutPage.Right);
             },
         );
 
@@ -185,6 +192,8 @@ export const bookSelectionView = createComponent<BookSelectionViewProps>(
             content: uiBookLayout({
                 leftPage: masterView,
                 rightPage: detailsView,
+                activePage,
+                onActivePageChange: setActivePage,
             }),
             leftButtons: [
                 {

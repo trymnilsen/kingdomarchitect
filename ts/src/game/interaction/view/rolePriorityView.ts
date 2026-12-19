@@ -14,7 +14,10 @@ import {
     createComponent,
     type ComponentDescriptor,
 } from "../../../ui/declarative/ui.ts";
-import { uiBookLayout } from "../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../ui/declarative/uiBookLayout.ts";
 import { uiBox } from "../../../ui/declarative/uiBox.ts";
 import { uiButton } from "../../../ui/declarative/uiButton.ts";
 import { uiDivider } from "../../../ui/declarative/uiDivider.ts";
@@ -297,13 +300,20 @@ function createDetailPage(
 }
 
 export const rolePriorityView = createComponent<RolePriorityViewProps>(
-    ({ props }) => {
+    ({ props, withState }) => {
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
+            UIBookLayoutPage.Left,
+        );
+
         return uiScaffold({
             content: uiBookLayout({
                 leftPage: createListPage(
                     props.order,
                     props.selectedRole,
-                    props.onSelect,
+                    (role) => {
+                        props.onSelect(role);
+                        setActivePage(UIBookLayoutPage.Right);
+                    },
                 ),
                 rightPage: createDetailPage(
                     props.order,
@@ -311,6 +321,8 @@ export const rolePriorityView = createComponent<RolePriorityViewProps>(
                     props.onRaise,
                     props.onLower,
                 ),
+                activePage,
+                onActivePageChange: setActivePage,
             }),
             leftButtons: [
                 {

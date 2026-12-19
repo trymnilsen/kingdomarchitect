@@ -1,3 +1,4 @@
+import type { SpriteRef } from "../../../src/asset/sprite.ts";
 import type { Point } from "../../../src/common/point.ts";
 import type { RenderScope } from "../../../src/rendering/renderScope.ts";
 import {
@@ -18,6 +19,14 @@ export type CapturedRect = {
     height: number;
 };
 
+export type CapturedNinePatch = {
+    sprite: SpriteRef;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+
 /**
  * Drives a real UiRenderer with no canvas so interaction can be tested from end
  * to end. Render a tree, send pointer events, render again, and check what was
@@ -25,7 +34,7 @@ export type CapturedRect = {
  * {@link PointerHarness.render} after a pointer event to see the new state.
  */
 export type PointerHarness = {
-    /** Render or re-render the tree. Clears the captured rects first. */
+    /** Render or re-render the tree. Clears the captured draws first. */
     render(descriptor: ComponentDescriptor | null): void;
     /** @returns whether the press landed on an interactive component. */
     pointerDown(point: Point): boolean;
@@ -37,19 +46,21 @@ export type PointerHarness = {
     pointerCancel(): void;
     /** Rectangles drawn during the most recent render, in draw order. */
     rects: CapturedRect[];
+    /** Nine-patches drawn during the most recent render, in draw order. */
+    ninePatches: CapturedNinePatch[];
 };
 
 /**
- * Builds a {@link PointerHarness} backed by a fake RenderScope. The fake gives
- * the canvas size, a fixed text measurer at 8px per character, and a draw
- * method that records rectangles. That covers everything the renderer and the
- * simple backgrounds reach for.
+ * Builds a {@link PointerHarness} backed by a fake RenderScope. Text measures
+ * 8px per character. Rectangles and nine-patches are recorded, sprite draws
+ * are dropped, and text cannot be drawn.
  */
 export function createPointerHarness(
     width: number = 200,
     height: number = 200,
 ): PointerHarness {
     const rects: CapturedRect[] = [];
+    const ninePatches: CapturedNinePatch[] = [];
 
     const scope = {
         get size() {
@@ -74,6 +85,16 @@ export function createPointerHarness(
                 height: config.height,
             });
         },
+        drawNinePatchSprite: (config: CapturedNinePatch) => {
+            ninePatches.push({
+                sprite: config.sprite,
+                x: config.x,
+                y: config.y,
+                width: config.width,
+                height: config.height,
+            });
+        },
+        drawScreenSpaceSprite: () => {},
         // Clip nodes wrap their subtree draw in this. The fake just runs the
         // body so a clipped subtree still draws and lays out as normal.
         drawWithClip: (_bounds: unknown, fn: (scope: RenderScope) => void) => {
@@ -86,6 +107,7 @@ export function createPointerHarness(
     return {
         render(descriptor) {
             rects.length = 0;
+            ninePatches.length = 0;
             renderer.renderComponent(descriptor);
         },
         pointerDown: (point) => renderer.onPointerDown(point),
@@ -93,5 +115,6 @@ export function createPointerHarness(
         pointerUp: (point) => renderer.onPointerUp(point),
         pointerCancel: () => renderer.onPointerCancel(),
         rects,
+        ninePatches,
     };
 }

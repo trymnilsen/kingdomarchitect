@@ -5,7 +5,10 @@ import {
 import type { CraftingRecipe } from "../../../../data/crafting/craftingRecipe.ts";
 import { spriteRefs } from "../../../../asset/sprite.ts";
 import { uiScaffold } from "../../view/uiScaffold.ts";
-import { uiBookLayout } from "../../../../ui/declarative/uiBookLayout.ts";
+import {
+    UIBookLayoutPage,
+    uiBookLayout,
+} from "../../../../ui/declarative/uiBookLayout.ts";
 import { uiBox } from "../../../../ui/declarative/uiBox.ts";
 import { uiColumn, uiRow } from "../../../../ui/declarative/uiSequence.ts";
 import { uiText } from "../../../../ui/declarative/uiText.ts";
@@ -97,12 +100,14 @@ export const craftingView = createComponent<CraftingViewProps>(
         const [selectedIndex, setSelectedIndex] = withState(
             props.selectedRecipeIndex,
         );
+        const [activePage, setActivePage] = withState<UIBookLayoutPage>(
+            UIBookLayoutPage.Left,
+        );
         const selectedRecipe =
             selectedIndex >= 0 && selectedIndex < props.recipes.length
                 ? props.recipes[selectedIndex]
                 : null;
 
-        // Build left page - list of recipes
         const recipeListItems: ComponentDescriptor[] = props.recipes.map(
             (recipe, i) => {
                 const isSelected = i === selectedIndex;
@@ -112,6 +117,7 @@ export const craftingView = createComponent<CraftingViewProps>(
                     onTap: () => {
                         setSelectedIndex(i);
                         props.onRecipeSelected(i);
+                        setActivePage(UIBookLayoutPage.Right);
                     },
                 });
             },
@@ -129,7 +135,6 @@ export const craftingView = createComponent<CraftingViewProps>(
             }),
         });
 
-        // Build right page - recipe details
         const rightPageChildren: ComponentDescriptor[] = [];
         if (selectedRecipe) {
             rightPageChildren.push(
@@ -271,6 +276,8 @@ export const craftingView = createComponent<CraftingViewProps>(
             content: uiBookLayout({
                 leftPage,
                 rightPage,
+                activePage,
+                onActivePageChange: setActivePage,
             }),
             leftButtons,
         });
