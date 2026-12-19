@@ -83,10 +83,8 @@ export function createPartSelectionPanel(
                     textStyle: titleTextStyle,
                 }),
                 ...BUILDER_SECTIONS.map((section) =>
-                    createPartButton(
-                        section,
-                        selectedSection === section,
-                        () => onSectionSelect(section),
+                    createPartButton(section, selectedSection === section, () =>
+                        onSectionSelect(section),
                     ),
                 ),
                 ...customization,
