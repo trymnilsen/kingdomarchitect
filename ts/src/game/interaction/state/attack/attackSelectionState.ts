@@ -14,7 +14,8 @@ import { type GroundTile } from "../../../map/tile.ts";
 import { InteractionState } from "../../handler/interactionState.ts";
 import { drawTileSetOverlay } from "../../overlay/drawTileSetOverlay.ts";
 import { drawSelectionCursor } from "../drawSelectionCursor.ts";
-import { uiScaffold, type ScaffoldButton } from "../../view/uiScaffold.ts";
+import type { ScaffoldButton } from "../../view/scaffoldButton.ts";
+import { uiScaffold } from "../../view/uiScaffold.ts";
 
 const reachFillColor = "rgba(228, 96, 72, 0.14)";
 const reachBoundaryColor = "rgba(228, 96, 72, 0.85)";

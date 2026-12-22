@@ -15,7 +15,10 @@ import { PlayerUnitComponentId } from "../../../../../component/playerUnitCompon
 import { Entity } from "../../../../../entity/entity.ts";
 import { type StateContext } from "../../../../handler/stateContext.ts";
 import { type ButtonCollection } from "../../../../view/buttonCollection.ts";
-import { type UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import type {
+    ButtonAppearance,
+    ScaffoldButton,
+} from "../../../../view/scaffoldButton.ts";
 import { ActorContextActionState } from "../actorContextActionState.ts";
 import {
     type ActorSelectionProvider,
@@ -71,6 +74,7 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
                         equipmentComponent,
                         heldComponent,
                     ),
+                    collapsedButtons: { right: gearButton(heldComponent) },
                 };
             } else {
                 return emptySelection;
@@ -86,8 +90,8 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
         selectedEntity: Entity,
         equipmentComponent: EquipmentComponent,
         heldComponent: HeldItemComponent | null,
-    ): UIActionbarItem[] {
-        const items: UIActionbarItem[] = [
+    ): ScaffoldButton[] {
+        const items: ScaffoldButton[] = [
             this.getSlotActions(
                 equipmentComponent,
                 "primary",
@@ -116,7 +120,7 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
 
     private addHeldActions(
         heldComponent: HeldItemComponent,
-        items: UIActionbarItem[],
+        items: ScaffoldButton[],
         stateContext: StateContext,
         selectedEntity: Entity,
     ) {
@@ -129,10 +133,11 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
         }
 
         const item = heldComponent.item!;
-        const label =
-            heldComponent.amount > 1
-                ? `${item.name} ×${heldComponent.amount}`
-                : item.name;
+        const amountLabel = stackAmountLabel(heldComponent.amount);
+        let label = item.name;
+        if (amountLabel) {
+            label = `${item.name} ${amountLabel}`;
+        }
 
         items.push({
             text: label,
@@ -185,7 +190,7 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
         slot: EquipmentSlot,
         stateContext: StateContext,
         selectedEntity: Entity,
-    ): UIActionbarItem {
+    ): ScaffoldButton {
         const label = slotLabels[slot];
         const item = equipmentComponent.slots[slot];
         if (!item) {
@@ -207,7 +212,7 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
             };
         }
 
-        const children: UIActionbarItem[] = [
+        const children: ScaffoldButton[] = [
             {
                 text: "Unequip",
                 onClick: () => {
@@ -268,8 +273,8 @@ export class WorkerSelectionProvider implements ActorSelectionProvider {
     private getPrimaryActions(
         stateContext: StateContext,
         selectedEntity: Entity,
-    ): UIActionbarItem[] {
-        const items: UIActionbarItem[] = [
+    ): ScaffoldButton[] {
+        const items: ScaffoldButton[] = [
             {
                 text: "Interact",
                 onClick: () => {
@@ -339,6 +344,24 @@ function getStances(stateContext: StateContext, selectedEntity: Entity) {
     ];
 }
 
+function gearButton(heldComponent: HeldItemComponent | null): ButtonAppearance {
+    if (!heldComponent || isHeldEmpty(heldComponent)) {
+        return { text: "Gear" };
+    }
+    return {
+        text: "Gear",
+        icon: heldComponent.item!.asset,
+        badge: stackAmountLabel(heldComponent.amount),
+    };
+}
+
+function stackAmountLabel(amount: number): string | undefined {
+    if (amount > 1) {
+        return `×${amount}`;
+    }
+    return undefined;
+}
+
 /**
  * The attack entry offered under a slot holding a weapon. Both slots open the
  * same state, which weapon gets used is resolved from the attacker
@@ -346,7 +369,7 @@ function getStances(stateContext: StateContext, selectedEntity: Entity) {
 function attackAction(
     stateContext: StateContext,
     selectedEntity: Entity,
-): UIActionbarItem {
+): ScaffoldButton {
     return {
         text: "Attack",
         onClick: () => {
@@ -362,7 +385,7 @@ function attackAction(
 function fishAction(
     stateContext: StateContext,
     selectedEntity: Entity,
-): UIActionbarItem {
+): ScaffoldButton {
     return {
         text: "Fish",
         onClick: () => {

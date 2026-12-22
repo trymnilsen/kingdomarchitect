@@ -48,6 +48,8 @@ export function createGestureHarness(): GestureHarness {
             return { width: 800, height: 600 };
         },
         measureText: (text: string) => ({
+            x: 0,
+            y: 0,
             width: text.length * 8,
             height: 16,
         }),

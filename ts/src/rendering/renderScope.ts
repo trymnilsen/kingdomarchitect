@@ -21,10 +21,16 @@ import {
     type RectangleConfiguration,
     rectangleRenderer,
 } from "./items/rectangle.ts";
-import { type TextConfiguration, textRenderer } from "./items/text.ts";
+import {
+    type TextConfiguration,
+    textBaseline,
+    textRenderer,
+} from "./items/text.ts";
+import { TextBounds, textRectangle } from "./text/textBounds.ts";
 import type { TextStyle } from "./text/textStyle.ts";
 import type { UIRenderScope } from "./uiRenderContext.ts";
 import type { Bounds } from "../common/bounds.ts";
+import type { Rectangle } from "../common/structure/rectangle.ts";
 import { spriteRefs } from "../../generated/sprites.ts";
 import type { CanvasContext } from "./canvasContext.ts";
 import { BitmapCache } from "./bitmapCache.ts";
@@ -81,7 +87,7 @@ export class RenderScope implements UIRenderScope, UILayoutScope {
         return this._assetLoader;
     }
 
-    private textMeasureCache: Map<string, UISize> = new Map();
+    private textMeasureCache: Map<string, Rectangle> = new Map();
 
     constructor(
         canvasContext: CanvasContext,
@@ -174,31 +180,31 @@ export class RenderScope implements UIRenderScope, UILayoutScope {
     }
 
     /**
-     * Measures the size of the given string with the provided text style.
+     * Measures the given string with the provided text style.
      * The text will be measured as if it had unlimited space
      * @param text the string to measure
      * @param textStyle the text style to measure
-     * @return the measured size
+     * @param bounds which box around the text to measure
+     * @return the measured box, relative to the point the text is drawn at
      */
-    measureText(text: string, textStyle: TextStyle): UISize {
+    measureText(
+        text: string,
+        textStyle: TextStyle,
+        bounds: TextBounds = TextBounds.Font,
+    ): Rectangle {
         const font = `${textStyle.size}px ${textStyle.font}`;
-        this.canvasContext.font = font;
-        const cacheKey = text + font;
-        const cachedSize = this.textMeasureCache.get(cacheKey);
-        if (!!cachedSize) {
-            return cachedSize;
-        } else {
-            const textMetrics = this.canvasContext.measureText(text);
-            const size = {
-                width: Math.ceil(textMetrics.width),
-                height: Math.floor(
-                    textMetrics.fontBoundingBoxAscent +
-                        textMetrics.fontBoundingBoxDescent,
-                ),
-            };
-            this.textMeasureCache.set(cacheKey, size);
-            return size;
+        const cacheKey = `${bounds}|${font}|${text}`;
+        const cachedRectangle = this.textMeasureCache.get(cacheKey);
+        if (cachedRectangle) {
+            return cachedRectangle;
         }
+
+        this.canvasContext.font = font;
+        this.canvasContext.textBaseline = textBaseline;
+        const metrics = this.canvasContext.measureText(text);
+        const rectangle = textRectangle(metrics, bounds);
+        this.textMeasureCache.set(cacheKey, rectangle);
+        return rectangle;
     }
 
     drawWithClip(bounds: Bounds, drawFunction: DrawFunction): void {

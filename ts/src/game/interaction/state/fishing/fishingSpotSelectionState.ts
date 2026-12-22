@@ -12,7 +12,8 @@ import { type GroundTile } from "../../../map/tile.ts";
 import { InteractionState } from "../../handler/interactionState.ts";
 import { drawSelectionCursor } from "../drawSelectionCursor.ts";
 import { selectionInfoPanel } from "../selection/selectionInfoPanel.ts";
-import { uiScaffold, type ScaffoldButton } from "../../view/uiScaffold.ts";
+import type { ScaffoldButton } from "../../view/scaffoldButton.ts";
+import { uiScaffold } from "../../view/uiScaffold.ts";
 
 type TappedSpot = {
     point: Point;

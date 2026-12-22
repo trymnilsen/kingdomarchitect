@@ -36,6 +36,8 @@ export type TextConfiguration = {
     weight?: "normal" | "bold";
 } & RenderItemConfiguration;
 
+export const textBaseline: CanvasTextBaseline = "top";
+
 export function configureText(
     renderItem: TextConfiguration,
     context: CanvasContext,
@@ -48,7 +50,7 @@ export function configureText(
 
     context.fillStyle = renderItem.color;
     context.font = fontString;
-    context.textBaseline = "top";
+    context.textBaseline = textBaseline;
     /*     if (renderItem.align == "center" || renderItem.align == "right") {
         if (renderItem.width) {
             const textMetrics = context.measureText(renderItem.text);

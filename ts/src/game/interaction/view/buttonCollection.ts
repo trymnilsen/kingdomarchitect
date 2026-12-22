@@ -1,6 +1,7 @@
-import { type UIActionbarItem } from "./uiActionbar.ts";
+import type { CollapsedButtons, ScaffoldButton } from "./scaffoldButton.ts";
 
 export type ButtonCollection = {
-    left: ReadonlyArray<UIActionbarItem>;
-    right: ReadonlyArray<UIActionbarItem>;
+    left: ReadonlyArray<ScaffoldButton>;
+    right: ReadonlyArray<ScaffoldButton>;
+    collapsedButtons?: CollapsedButtons;
 };

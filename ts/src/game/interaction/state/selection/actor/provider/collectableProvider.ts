@@ -12,7 +12,7 @@ import { type StateContext } from "../../../../handler/stateContext.ts";
 import { SelectedEntityItem } from "../../../../selection/selectedEntityItem.ts";
 import { type SelectedWorldItem } from "../../../../selection/selectedWorldItem.ts";
 import { type ButtonCollection } from "../../../../view/buttonCollection.ts";
-import { type UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import { type ScaffoldButton } from "../../../../view/scaffoldButton.ts";
 import {
     type ActorSelectionProvider,
     emptySelection,
@@ -32,7 +32,7 @@ export class CollectableProvider implements ActorSelectionProvider {
             return emptySelection;
         }
 
-        const buttons: UIActionbarItem[] = [
+        const buttons: ScaffoldButton[] = [
             {
                 text: "Collect",
                 icon: spriteRefs.empty_sprite,

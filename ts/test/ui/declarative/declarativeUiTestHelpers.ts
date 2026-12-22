@@ -96,7 +96,9 @@ export function createTestComponentContext<P extends {}>(
     let capturedDrawFn:
         ((scope: RenderScope, region: Rectangle) => void) | null = null;
 
-    const measureText = (text: string, _style: TextStyle): UISize => ({
+    const measureText = (text: string, _style: TextStyle): Rectangle => ({
+        x: 0,
+        y: 0,
         width: text.length * measureConfig.charWidth,
         height: measureConfig.lineHeight,
     });

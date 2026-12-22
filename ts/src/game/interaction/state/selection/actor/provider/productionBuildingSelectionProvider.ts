@@ -20,7 +20,7 @@ import {
 import { countJobsForBuilding } from "../../../../../job/jobQuery.ts";
 import { getProductionDefinition } from "../../../../../../data/production/productionDefinition.ts";
 import { outputPolicyButton } from "./outputPolicyButton.ts";
-import type { UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import type { ScaffoldButton } from "../../../../view/scaffoldButton.ts";
 
 export class ProductionBuildingSelectionProvider implements ActorSelectionProvider {
     provideButtons(
@@ -58,7 +58,7 @@ export class ProductionBuildingSelectionProvider implements ActorSelectionProvid
                     actionText = `${definition.actionName} (${queuedCount})`;
                 }
 
-                const leftButtons: UIActionbarItem[] = [
+                const leftButtons: ScaffoldButton[] = [
                     {
                         text: actionText,
                         icon: spriteRefs.empty_sprite,

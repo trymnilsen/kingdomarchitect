@@ -3,6 +3,7 @@ import { log } from "../../common/logging/logger.ts";
 import { nameof } from "../../common/nameof.ts";
 import { addPoint, zeroPoint, type Point } from "../../common/point.ts";
 import type { RenderScope } from "../../rendering/renderScope.ts";
+import type { TextBounds } from "../../rendering/text/textBounds.ts";
 import type { TextStyle } from "../../rendering/text/textStyle.ts";
 import type { Rectangle } from "../../common/structure/rectangle.ts";
 import { fillUiSize, type UISize, zeroSize } from "../uiSize.ts";
@@ -93,7 +94,11 @@ export type LayoutResult = {
 export type ComponentContext<P extends {}> = {
     props: P;
     constraints: UISize;
-    measureText: (text: string, textStyle: TextStyle) => UISize;
+    measureText: (
+        text: string,
+        textStyle: TextStyle,
+        bounds?: TextBounds,
+    ) => Rectangle;
     measureDescriptor: (
         slotId: any,
         descriptor: ComponentDescriptor,
@@ -694,8 +699,8 @@ export class UiRenderer {
 
                 return oldRememberHook.value as T;
             },
-            measureText: (text, style) => {
-                return this.renderScope.measureText(text, style);
+            measureText: (text, style, bounds) => {
+                return this.renderScope.measureText(text, style, bounds);
             },
             measureDescriptor: (slotId, descriptor, measureConstraints) => {
                 activeMeasureSlots.add(slotId);

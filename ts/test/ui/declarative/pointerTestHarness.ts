@@ -27,6 +27,12 @@ export type CapturedNinePatch = {
     height: number;
 };
 
+export type CapturedText = {
+    text: string;
+    x: number;
+    y: number;
+};
+
 /**
  * Drives a real UiRenderer with no canvas so interaction can be tested from end
  * to end. Render a tree, send pointer events, render again, and check what was
@@ -48,12 +54,14 @@ export type PointerHarness = {
     rects: CapturedRect[];
     /** Nine-patches drawn during the most recent render, in draw order. */
     ninePatches: CapturedNinePatch[];
+    /** Lines of text drawn during the most recent render, in draw order. */
+    texts: CapturedText[];
 };
 
 /**
  * Builds a {@link PointerHarness} backed by a fake RenderScope. Text measures
- * 8px per character. Rectangles and nine-patches are recorded, sprite draws
- * are dropped, and text cannot be drawn.
+ * 8px per character. Rectangles, nine-patches and text are recorded, and sprite
+ * draws are dropped.
  */
 export function createPointerHarness(
     width: number = 200,
@@ -61,12 +69,15 @@ export function createPointerHarness(
 ): PointerHarness {
     const rects: CapturedRect[] = [];
     const ninePatches: CapturedNinePatch[] = [];
+    const texts: CapturedText[] = [];
 
     const scope = {
         get size() {
             return { width, height };
         },
         measureText: (text: string) => ({
+            x: 0,
+            y: 0,
             width: text.length * 8,
             height: 16,
         }),
@@ -94,6 +105,9 @@ export function createPointerHarness(
                 height: config.height,
             });
         },
+        drawScreenspaceText: (config: CapturedText) => {
+            texts.push({ text: config.text, x: config.x, y: config.y });
+        },
         drawScreenSpaceSprite: () => {},
         // Clip nodes wrap their subtree draw in this. The fake just runs the
         // body so a clipped subtree still draws and lays out as normal.
@@ -108,6 +122,7 @@ export function createPointerHarness(
         render(descriptor) {
             rects.length = 0;
             ninePatches.length = 0;
+            texts.length = 0;
             renderer.renderComponent(descriptor);
         },
         pointerDown: (point) => renderer.onPointerDown(point),
@@ -116,5 +131,6 @@ export function createPointerHarness(
         pointerCancel: () => renderer.onPointerCancel(),
         rects,
         ninePatches,
+        texts,
     };
 }

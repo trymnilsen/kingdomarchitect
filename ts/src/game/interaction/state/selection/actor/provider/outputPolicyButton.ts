@@ -3,12 +3,12 @@ import { SetOutputPolicyCommand } from "../../../../../../server/message/command
 import { OutputPolicy } from "../../../../../component/outputPolicyComponent.ts";
 import type { Entity } from "../../../../../entity/entity.ts";
 import type { StateContext } from "../../../../handler/stateContext.ts";
-import type { UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import type { ScaffoldButton } from "../../../../view/scaffoldButton.ts";
 
 export function outputPolicyButton(
     stateContext: StateContext,
     building: Entity,
-): UIActionbarItem {
+): ScaffoldButton {
     const setPolicy = (policy: OutputPolicy) => () => {
         stateContext.commandDispatcher(
             SetOutputPolicyCommand(building, policy),

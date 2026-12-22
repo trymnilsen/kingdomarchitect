@@ -6,7 +6,10 @@ import { SelectedEntityItem } from "../../selection/selectedEntityItem.ts";
 import { type SelectedWorldItem } from "../../selection/selectedWorldItem.ts";
 import { InteractionState } from "../../handler/interactionState.ts";
 import { type ButtonCollection } from "../../view/buttonCollection.ts";
-import { type UIActionbarItem } from "../../view/uiActionbar.ts";
+import type {
+    CollapsedButtons,
+    ScaffoldButton,
+} from "../../view/scaffoldButton.ts";
 import { type ActorSelectionProvider } from "./actor/provider/actorSelectionProvider.ts";
 import { AttackSelectionProvider } from "./actor/provider/attackSelectionProvider.ts";
 import { CraftingBuildingSelectionProvider } from "./actor/provider/craftingBuildingSelectionProvider.ts";
@@ -82,8 +85,9 @@ export class SelectionState extends InteractionState {
         }
 
         const scaffold = uiScaffold({
-            leftButtons: toScaffoldButtons(items.left),
-            rightButtons: toScaffoldButtons(items.right),
+            leftButtons: items.left,
+            rightButtons: items.right,
+            collapsedButtons: items.collapsedButtons,
             content,
         });
 
@@ -154,35 +158,21 @@ export class SelectionState extends InteractionState {
     }
 
     private getActionItems(): ButtonCollection {
-        const leftItems: UIActionbarItem[] = [];
-        const rightItems: UIActionbarItem[] = [];
+        const leftItems: ScaffoldButton[] = [];
+        const rightItems: ScaffoldButton[] = [];
+        const collapsedButtons: CollapsedButtons = {};
 
         for (const provider of this.providers) {
             const item = provider.provideButtons(this.context, this._selection);
             leftItems.push(...item.left);
             rightItems.push(...item.right);
+            Object.assign(collapsedButtons, item.collapsedButtons);
         }
 
         return {
             left: leftItems,
             right: rightItems,
+            collapsedButtons,
         };
     }
-}
-
-/**
- * Narrows action bar items down to the fields the scaffold renders. The two
- * types overlap by hand rather than by inheritance, so the copy is explicit.
- */
-function toScaffoldButtons(items: ReadonlyArray<UIActionbarItem>) {
-    return items.map((item) => ({
-        text: item.text,
-        onClick: item.onClick,
-        icon: item.icon,
-        children: item.children?.map((child) => ({
-            text: child.text,
-            icon: child.icon,
-            onClick: child.onClick,
-        })),
-    }));
 }

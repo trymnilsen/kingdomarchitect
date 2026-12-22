@@ -1,106 +1,67 @@
-import { allSides } from "../../../common/sides.ts";
-import { spriteRefs, type SpriteRef } from "../../../asset/sprite.ts";
+import { log } from "../../../common/logging/logger.ts";
 import {
     createComponent,
     type ComponentDescriptor,
     type PlacedChild,
 } from "../../../ui/declarative/ui.ts";
-import { uiBox } from "../../../ui/declarative/uiBox.ts";
-import { uiImage } from "../../../ui/declarative/uiImage.ts";
+import type { UISize } from "../../../ui/uiSize.ts";
+import type {
+    ButtonAppearance,
+    CollapsedButtons,
+    ScaffoldButton,
+    ScaffoldSide,
+} from "./scaffoldButton.ts";
 import {
-    CrossAxisAlignment,
-    uiColumn,
-} from "../../../ui/declarative/uiSequence.ts";
-import { uiText } from "../../../ui/declarative/uiText.ts";
-import { ninePatchBackground } from "../../../ui/uiBackground.ts";
-import { wrapUiSize, zeroSize, type UISize } from "../../../ui/uiSize.ts";
-import { actionbarTextStyle } from "../../../rendering/text/textStyle.ts";
-import { log } from "../../../common/logging/logger.ts";
+    buttonSpacing,
+    chooseScaffoldLayout,
+    placeButton,
+    placeMenu,
+    rowTileCenters,
+    rowWidth,
+    type ButtonPlacement,
+} from "./scaffoldLayout.ts";
+import { uiMenuButton } from "./uiMenuButton.ts";
 
-type UiButtonProps = {
-    text: string;
-    onClick?: () => void;
-    onExpand?: () => void;
-    icon?: SpriteRef;
-    hasChildren?: boolean;
+const defaultCollapsedButton: ButtonAppearance = { text: "Actions" };
+
+type OpenMenu = {
+    side: ScaffoldSide;
+    /**
+     * Index into the buttons of the side, then into the children of each opened
+     * button. Empty when the menu of a collapsed side is open.
+     */
+    path: ReadonlyArray<number>;
 };
 
-const uiMenuButton = createComponent<UiButtonProps>(
-    ({ props, withPointerTap }) => {
-        if (props.onClick || props.onExpand) {
-            withPointerTap(() => {
-                log.debug("Menu button tapped", { text: props.text });
-                if (props.hasChildren && props.onExpand) {
-                    props.onExpand();
-                } else if (props.onClick) {
-                    props.onClick();
-                }
-            });
-        }
-        return uiColumn({
-            width: wrapUiSize,
-            height: wrapUiSize,
-            crossAxisAlignment: CrossAxisAlignment.Center,
-            children: [
-                uiBox({
-                    width: 56,
-                    height: 56,
-                    background: ninePatchBackground({
-                        sprite: spriteRefs.stone_slate_background_2x,
-                        sides: allSides(8),
-                    }),
-                    child: props.icon
-                        ? uiImage({
-                              sprite: props.icon,
-                              width: 32,
-                              height: 32,
-                          })
-                        : undefined,
-                }),
-                uiBox({
-                    width: wrapUiSize,
-                    height: wrapUiSize,
-                    padding: 8,
-                    child: uiText({
-                        textStyle: actionbarTextStyle,
-                        content: props.text,
-                    }),
-                    background: ninePatchBackground({
-                        sprite: spriteRefs.book_border,
-                        sides: allSides(8),
-                    }),
-                }),
-            ],
-        });
-    },
-);
-
-export type ScaffoldButton = {
-    text: string;
-    onClick?: () => void;
-    icon?: SpriteRef;
-    children?: ScaffoldButton[];
+type VisibleMenu = OpenMenu & {
+    barIndex: number;
+    openedButton: ScaffoldButton;
+    buttons: ReadonlyArray<ScaffoldButton>;
 };
 
-type ExpandedMenuState = {
-    expandedGroup: "left" | "right" | null;
-    expandedPath: number[]; // [] = closed, [n] = button n expanded, [n, m] = button n's child m expanded
+type BarSide = {
+    buttons: ReadonlyArray<ScaffoldButton>;
+    sizes: ReadonlyArray<UISize>;
+    isCollapsed: boolean;
 };
 
-type MeasuredButtons = {
-    totalWidth: number;
-    maxHeight: number;
-    sizes: UISize[];
-};
-
-const spacing = 8;
+type ButtonBar = Record<ScaffoldSide, BarSide>;
 
 type ScaffoldProps = {
-    leftButtons?: ScaffoldButton[];
-    rightButtons?: ScaffoldButton[];
+    leftButtons?: ReadonlyArray<ScaffoldButton>;
+    rightButtons?: ReadonlyArray<ScaffoldButton>;
+    collapsedButtons?: CollapsedButtons;
     content?: ComponentDescriptor;
 };
 
+/**
+ * A bar of buttons along the bottom edge with optional content above it. The
+ * left side collapses into a single button when the bar is too narrow, followed
+ * by the right side if that is not enough.
+ *
+ * Only one menu is visible at a time. Opening a button inside a menu replaces
+ * the menu with its children, and moves the button itself down to the bar.
+ */
 export const uiScaffold = createComponent<ScaffoldProps>(
     ({ constraints, measureDescriptor, withState, withEffect, props }) => {
         withEffect(() => {
@@ -109,470 +70,235 @@ export const uiScaffold = createComponent<ScaffoldProps>(
                 log.info("Disposed ui scaffold");
             };
         });
-        const [expandedMenu, setExpandedMenu] = withState<ExpandedMenuState>({
-            expandedGroup: null,
-            expandedPath: [],
-        });
-
-        // Helper function to create button handlers
-        const createButtonHandler = (
-            button: ScaffoldButton,
-            index: number,
-            group: "left" | "right",
-        ) => {
-            if (button.children && button.children.length > 0) {
-                return {
-                    ...button,
-                    hasChildren: true,
-                    onExpand: () => {
-                        if (
-                            expandedMenu.expandedPath[0] === index &&
-                            expandedMenu.expandedGroup === group
-                        ) {
-                            // Collapse if already expanded
-                            setExpandedMenu({
-                                expandedGroup: null,
-                                expandedPath: [],
-                            });
-                        } else {
-                            // Expand this menu
-                            setExpandedMenu({
-                                expandedGroup: group,
-                                expandedPath: [index],
-                            });
-                        }
-                    },
-                };
-            }
-            return {
-                ...button,
-                hasChildren: false,
-            };
-        };
-
-        // Use props or defaults if not provided
-        const leftButtons = (props.leftButtons || []).map((button, index) =>
-            uiMenuButton(createButtonHandler(button, index, "left")),
-        );
-        const rightButtons = (props.rightButtons || []).map((button, index) =>
-            uiMenuButton(createButtonHandler(button, index, "right")),
-        );
+        const [openMenu, setOpenMenu] = withState<OpenMenu | null>(null);
 
         const measureButtons = (
-            descriptors: ComponentDescriptor[],
-        ): MeasuredButtons => {
-            let totalWidth = 0;
-            let maxHeight = 0;
-            const sizes: UISize[] = [];
-            for (let index = 0; index < descriptors.length; index++) {
-                const descriptor = descriptors[index];
-                const buttonSize = measureDescriptor(
-                    descriptor.key ?? index,
-                    descriptor,
-                    constraints,
-                );
-                if (buttonSize.height > maxHeight) {
-                    maxHeight = buttonSize.height;
-                }
-                totalWidth += buttonSize.width;
-                // Add spacing between buttons (but not after the last one)
-                if (index < descriptors.length - 1) {
-                    totalWidth += spacing;
-                }
-                sizes.push(buttonSize);
-            }
-            return { totalWidth, maxHeight, sizes };
-        };
-
-        // Helper function to render expanded child menu
-        const renderExpandedMenu = (
-            sourceButtons: ScaffoldButton[],
-            parentButtonData: PlacedChild,
-            keyPrefix: string,
-            isCompactMode: boolean = false,
-        ) => {
-            // Create child menu buttons
-            const childButtons = sourceButtons.map((sourceButton, btnIndex) => {
-                const hasNestedChildren =
-                    sourceButton.children && sourceButton.children.length > 0;
-
-                return uiMenuButton({
-                    text: sourceButton.text,
-                    onClick: sourceButton.onClick
-                        ? () => {
-                              // Close the expanded menu first
-                              setExpandedMenu({
-                                  expandedGroup: null,
-                                  expandedPath: [],
-                              });
-                              // Then execute the action
-                              sourceButton.onClick?.();
-                          }
-                        : undefined,
-                    icon: sourceButton.icon,
-                    hasChildren: hasNestedChildren,
-                    onExpand: hasNestedChildren
-                        ? () => {
-                              if (expandedMenu.expandedPath[1] === btnIndex) {
-                                  // Collapse nested menu if already expanded
-                                  setExpandedMenu({
-                                      expandedGroup: expandedMenu.expandedGroup,
-                                      expandedPath: [
-                                          expandedMenu.expandedPath[0],
-                                      ],
-                                  });
-                              } else {
-                                  // Expand this nested menu
-                                  setExpandedMenu({
-                                      expandedGroup: expandedMenu.expandedGroup,
-                                      expandedPath: [
-                                          expandedMenu.expandedPath[0],
-                                          btnIndex,
-                                      ],
-                                  });
-                              }
-                          }
-                        : undefined,
-                });
-            });
-
-            // Measure child buttons
-            const childSizes = childButtons.map((childButton, childIndex) =>
+            slot: string,
+            buttons: ReadonlyArray<ScaffoldButton>,
+        ): UISize[] =>
+            buttons.map((button, index) =>
                 measureDescriptor(
-                    `${keyPrefix}-${childIndex}`,
-                    childButton,
+                    `${slot}-${index}`,
+                    uiMenuButton({ appearance: button }),
                     constraints,
                 ),
             );
 
-            // Calculate the center position of the parent button
-            const parentCenterX =
-                parentButtonData.offset.x + parentButtonData.size.width / 2;
+        const buttonChild = (
+            button: ScaffoldButton,
+            placement: ButtonPlacement,
+            menuAfterTap: OpenMenu | null,
+        ): PlacedChild => ({
+            ...uiMenuButton({
+                appearance: button,
+                tileCenterX: placement.tileCenterX,
+                onTap: tapHandler(button, menuAfterTap, setOpenMenu),
+            }),
+            offset: placement.offset,
+            size: placement.size,
+        });
 
-            // Stack children upward from the parent button
-            let childY = parentButtonData.offset.y;
-            const childrenToAdd: PlacedChild[] = [];
-
-            childButtons.forEach((childButton, childIndex) => {
-                const childSize = childSizes[childIndex];
-                childY -= childSize.height + spacing;
-
-                // Align child button center with parent button center
-                // Since all buttons have centered icon boxes, centering the buttons will align the icons
-                const childX = parentCenterX - childSize.width / 2;
-
-                const placedChild: PlacedChild = {
-                    offset: {
-                        x: childX,
-                        y: Math.max(0, childY), // Ensure it doesn't go above screen
-                    },
-                    size: childSize,
-                    ...childButton,
-                };
-
-                childrenToAdd.push(placedChild);
-
-                // If this button has nested children and is expanded, render them horizontally
-                if (
-                    isCompactMode &&
-                    expandedMenu.expandedPath[1] === childIndex &&
-                    sourceButtons[childIndex].children
-                ) {
-                    const nestedChildren = sourceButtons[childIndex].children!;
-                    let nestedX = childX + childSize.width + spacing;
-                    const nestedY = Math.max(0, childY);
-
-                    nestedChildren.forEach((nestedButton, nestedIndex) => {
-                        const nestedMenuButton = uiMenuButton({
-                            text: nestedButton.text,
-                            onClick: nestedButton.onClick
-                                ? () => {
-                                      setExpandedMenu({
-                                          expandedGroup: null,
-                                          expandedPath: [],
-                                      });
-                                      nestedButton.onClick?.();
-                                  }
-                                : undefined,
-                            icon: nestedButton.icon,
-                            hasChildren: false,
-                        });
-
-                        const nestedSize = measureDescriptor(
-                            `${keyPrefix}-${childIndex}-nested-${nestedIndex}`,
-                            nestedMenuButton,
-                            constraints,
-                        );
-
-                        childrenToAdd.push({
-                            offset: { x: nestedX, y: nestedY },
-                            size: nestedSize,
-                            ...nestedMenuButton,
-                        });
-
-                        nestedX += nestedSize.width + spacing;
-                    });
-                }
-            });
-
-            return childrenToAdd;
+        const sideButtons = {
+            left: props.leftButtons ?? [],
+            right: props.rightButtons ?? [],
         };
-
-        /**
-         * Places the content in the space above the button bar. It is the
-         * first child so it draws below the buttons and expanded menus, and
-         * because hit testing follows draw order, buttons that overlap it
-         * also win taps.
-         */
-        const placeContent = (buttonBarHeight: number): PlacedChild | null => {
-            if (!props.content) {
-                return null;
-            }
-            const contentConstraints = {
-                width: constraints.width,
-                height: Math.max(
-                    0,
-                    constraints.height - buttonBarHeight - spacing,
-                ),
-            };
-            const contentSize = measureDescriptor(
-                "content",
-                props.content,
-                contentConstraints,
+        const fullSide = (side: ScaffoldSide): BarSide => {
+            const buttons = sideButtons[side];
+            const sizes = measureButtons(`${side}-full`, buttons);
+            return { buttons, sizes, isCollapsed: false };
+        };
+        const collapsedSide = (side: ScaffoldSide): BarSide => {
+            const buttons = collapse(
+                sideButtons[side],
+                props.collapsedButtons?.[side],
             );
-            return {
-                offset: { x: 0, y: 0 },
-                size: contentSize,
-                ...props.content,
-            };
+            const sizes = measureButtons(`${side}-collapsed`, buttons);
+            return { buttons, sizes, isCollapsed: true };
         };
+        const bar = chooseBar(
+            constraints.width,
+            { left: fullSide("left"), right: fullSide("right") },
+            { left: collapsedSide("left"), right: collapsedSide("right") },
+        );
 
-        const leftSize = measureButtons(leftButtons);
-        const rightSize = measureButtons(rightButtons);
+        const rightStartX = constraints.width - rowWidth(bar.right.sizes);
+        const tileCenters: Record<ScaffoldSide, number[]> = {
+            left: rowTileCenters(bar.left.sizes, 0),
+            right: rowTileCenters(bar.right.sizes, rightStartX),
+        };
+        const visibleMenu = findVisibleMenu(bar, openMenu);
 
-        // Check if both button groups can fit horizontally without overlap or cramping
-        const width = leftSize.totalWidth + rightSize.totalWidth;
-        const height = Math.max(leftSize.maxHeight, rightSize.maxHeight);
-        // Add spacing between left and right groups if both exist
-        const betweenGroupSpacing =
-            leftButtons.length > 0 && rightButtons.length > 0 ? spacing : 0;
-        if (width + betweenGroupSpacing <= constraints.width) {
-            const children: PlacedChild[] = [];
-            const content = placeContent(height);
-            if (content) {
-                children.push(content);
+        const barChildren = (side: ScaffoldSide): PlacedChild[] => {
+            const buttons = [...bar[side].buttons];
+            if (visibleMenu?.side === side) {
+                buttons[visibleMenu.barIndex] = visibleMenu.openedButton;
             }
-
-            let buttonX = 0;
-            const left = leftButtons.map<PlacedChild>((button, index) => {
-                const buttonSize = leftSize.sizes[index];
-                const y = constraints.height - buttonSize.height;
-                const x = buttonX;
-                buttonX += buttonSize.width;
-                // Add spacing between buttons (but not after the last one)
-                if (index < leftButtons.length - 1) {
-                    buttonX += spacing;
-                }
-                return {
-                    offset: { x, y },
-                    size: buttonSize,
-                    ...button,
-                };
-            });
-
-            children.push(...left);
-
-            // Add right buttons - maintain order but align to right
-            let right: PlacedChild[] = [];
-            if (rightButtons.length > 0) {
-                let rightButtonX = constraints.width - rightSize.totalWidth;
-                right = rightButtons.map<PlacedChild>((button, index) => {
-                    const buttonSize = rightSize.sizes[index];
-                    const y = constraints.height - buttonSize.height;
-                    const x = rightButtonX;
-                    rightButtonX += buttonSize.width;
-
-                    // Add spacing between buttons (but not after the last one)
-                    if (index < rightButtons.length - 1) {
-                        rightButtonX += spacing;
-                    }
-
-                    return {
-                        offset: { x, y },
-                        size: buttonSize,
-                        ...button,
-                    };
-                });
-                children.push(...right);
-            }
-
-            // Handle expanded child menus
-            if (
-                expandedMenu.expandedPath.length > 0 &&
-                expandedMenu.expandedGroup !== null
-            ) {
-                const expandedButtonIndex = expandedMenu.expandedPath[0];
-                const isLeftGroup = expandedMenu.expandedGroup === "left";
-                const sourceButtons = isLeftGroup
-                    ? props.leftButtons || []
-                    : props.rightButtons || [];
-                const sourceButton = sourceButtons[expandedButtonIndex];
-
-                if (sourceButton?.children) {
-                    // Find the parent button position
-                    const parentButtonData = isLeftGroup
-                        ? left[expandedButtonIndex]
-                        : right[expandedButtonIndex];
-
-                    if (parentButtonData) {
-                        const expandedChildren = renderExpandedMenu(
-                            sourceButton.children,
-                            parentButtonData,
-                            `child-${expandedButtonIndex}`,
-                        );
-                        children.push(...expandedChildren);
-                    }
-                }
-            }
-
-            return {
-                children: children,
-                size: { width: constraints.width, height: constraints.height },
-            };
-        } else {
-            // Not enough space for buttons, collapse the left buttons into an expanding menu
-
-            // Create collapsed "Actions" menu from left buttons if they exist
-            const hasLeftButtons =
-                props.leftButtons && props.leftButtons.length > 0;
-            let collapsedMenuButton: ComponentDescriptor | null = null;
-
-            if (hasLeftButtons) {
-                collapsedMenuButton = uiMenuButton({
-                    text: "Actions",
-                    hasChildren: true,
-                    onExpand: () => {
-                        if (
-                            expandedMenu.expandedPath[0] === 0 &&
-                            expandedMenu.expandedGroup === "left"
-                        ) {
-                            // Collapse if already expanded
-                            setExpandedMenu({
-                                expandedGroup: null,
-                                expandedPath: [],
-                            });
-                        } else {
-                            // Expand this menu
-                            setExpandedMenu({
-                                expandedGroup: "left",
-                                expandedPath: [0],
-                            });
-                        }
-                    },
-                });
-            }
-
-            // Measure individual button groups for proper alignment
-            let collapsedMenuSize: UISize | null = null;
-            if (collapsedMenuButton) {
-                collapsedMenuSize = measureDescriptor(
-                    "collapsed-menu",
-                    collapsedMenuButton,
-                    constraints,
+            const sizes = measureButtons(`${side}-bar`, buttons);
+            return buttons.map((button, index) => {
+                const placement = placeButton(
+                    sizes[index],
+                    tileCenters[side][index],
+                    constraints.height,
+                    constraints.width,
                 );
-            }
-
-            const children: PlacedChild[] = [];
-            const buttonBarHeight = Math.max(
-                collapsedMenuSize?.height || 0,
-                rightSize.maxHeight,
-            );
-            const content = placeContent(buttonBarHeight);
-            if (content) {
-                children.push(content);
-            }
-
-            // Position collapsed menu button on the left (if it exists)
-            let collapsedMenu: PlacedChild | null = null;
-            if (collapsedMenuButton && collapsedMenuSize) {
-                const y = constraints.height - collapsedMenuSize.height;
-                collapsedMenu = {
-                    offset: { x: 0, y },
-                    size: collapsedMenuSize,
-                    ...collapsedMenuButton,
-                };
-                children.push(collapsedMenu);
-            }
-
-            // Position right buttons aligned to the right
-            let rightButtonX = constraints.width - rightSize.totalWidth;
-            const right = rightButtons.map<PlacedChild>((button, index) => {
-                const buttonSize = rightSize.sizes[index];
-                const y = constraints.height - buttonSize.height;
-                const x = rightButtonX;
-                rightButtonX += buttonSize.width;
-
-                // Add spacing between buttons (but not after the last one)
-                if (index < rightButtons.length - 1) {
-                    rightButtonX += spacing;
-                }
-
-                return {
-                    offset: { x, y },
-                    size: buttonSize,
-                    ...button,
-                };
+                return buttonChild(
+                    button,
+                    placement,
+                    menuAfterBarTap(visibleMenu, bar, side, index),
+                );
             });
-            children.push(...right);
+        };
 
-            // Handle expanded menus in compact mode
-            if (
-                expandedMenu.expandedPath.length > 0 &&
-                expandedMenu.expandedGroup !== null
-            ) {
-                const expandedButtonIndex = expandedMenu.expandedPath[0];
-                let sourceButtons: ScaffoldButton[] = [];
-                let parentButtonData: PlacedChild | undefined;
-                let keyPrefix = "";
+        const menuChildren = (menu: VisibleMenu): PlacedChild[] => {
+            const { side, path, barIndex, buttons } = menu;
+            const placements = placeMenu(
+                measureButtons("menu", buttons),
+                tileCenters[side][barIndex],
+                constraints.height - barHeight(bar),
+                constraints.width,
+            );
+            return buttons.map((button, index) =>
+                buttonChild(button, placements[index], {
+                    side,
+                    path: [...path, index],
+                }),
+            );
+        };
 
-                if (
-                    expandedMenu.expandedGroup === "left" &&
-                    expandedButtonIndex === 0 &&
-                    props.leftButtons
-                ) {
-                    // Handle expanded Actions menu (collapsed left buttons)
-                    sourceButtons = props.leftButtons;
-                    parentButtonData = collapsedMenu ?? undefined;
-                    keyPrefix = "left-child-0";
-                } else if (
-                    expandedMenu.expandedGroup === "right" &&
-                    props.rightButtons
-                ) {
-                    // Handle expanded right button menus
-                    const sourceButton =
-                        props.rightButtons[expandedButtonIndex];
-                    if (sourceButton?.children) {
-                        sourceButtons = sourceButton.children;
-                        parentButtonData = right[expandedButtonIndex];
-                        keyPrefix = `right-child-${expandedButtonIndex}`;
-                    }
-                }
+        const contentChild = (content: ComponentDescriptor): PlacedChild => {
+            const heightAboveBar =
+                constraints.height - barHeight(bar) - buttonSpacing;
+            const size = measureDescriptor("content", content, {
+                width: constraints.width,
+                height: Math.max(0, heightAboveBar),
+            });
+            return { ...content, offset: { x: 0, y: 0 }, size };
+        };
 
-                if (sourceButtons.length > 0 && parentButtonData) {
-                    const expandedChildren = renderExpandedMenu(
-                        sourceButtons,
-                        parentButtonData,
-                        keyPrefix,
-                        true, // isCompactMode - enables horizontal nested menus
-                    );
-                    children.push(...expandedChildren);
-                }
-            }
-
-            return {
-                children: children,
-                size: { width: constraints.width, height: constraints.height },
-            };
+        // Later children draw on top of earlier ones and win taps over them.
+        const children: PlacedChild[] = [];
+        if (props.content) {
+            children.push(contentChild(props.content));
         }
+        children.push(...barChildren("left"), ...barChildren("right"));
+        if (visibleMenu) {
+            children.push(...menuChildren(visibleMenu));
+        }
+
+        return {
+            children,
+            size: { width: constraints.width, height: constraints.height },
+        };
     },
+    { displayName: "UiScaffold" },
 );
+
+function collapse(
+    buttons: ReadonlyArray<ScaffoldButton>,
+    appearance: ButtonAppearance = defaultCollapsedButton,
+): ScaffoldButton[] {
+    if (buttons.length === 0) {
+        return [];
+    }
+    return [{ ...appearance, children: buttons }];
+}
+
+function chooseBar(
+    availableWidth: number,
+    full: ButtonBar,
+    collapsed: ButtonBar,
+): ButtonBar {
+    const layout = chooseScaffoldLayout(
+        availableWidth,
+        {
+            full: rowWidth(full.left.sizes),
+            collapsed: rowWidth(collapsed.left.sizes),
+        },
+        {
+            full: rowWidth(full.right.sizes),
+            collapsed: rowWidth(collapsed.right.sizes),
+        },
+    );
+    switch (layout) {
+        case "everythingVisible":
+            return full;
+        case "leftCollapsed":
+            return { left: collapsed.left, right: full.right };
+        case "bothCollapsed":
+            return collapsed;
+    }
+}
+
+function barHeight(bar: ButtonBar): number {
+    const sizes = [...bar.left.sizes, ...bar.right.sizes];
+    return Math.max(0, ...sizes.map((size) => size.height));
+}
+
+/**
+ * Null when nothing is open, and also when the opened button is gone or has
+ * lost its children, as when a worker puts down the item it was holding.
+ */
+function findVisibleMenu(
+    bar: ButtonBar,
+    openMenu: OpenMenu | null,
+): VisibleMenu | null {
+    if (!openMenu) {
+        return null;
+    }
+    const { side, path } = openMenu;
+    let barIndex = 0;
+    let pathFromBar = path;
+    if (!bar[side].isCollapsed) {
+        barIndex = path[0];
+        pathFromBar = path.slice(1);
+    }
+
+    let openedButton: ScaffoldButton | undefined = bar[side].buttons[barIndex];
+    for (const index of pathFromBar) {
+        openedButton = openedButton?.children?.[index];
+    }
+    const buttons = openedButton?.children ?? [];
+    if (!openedButton || buttons.length === 0) {
+        return null;
+    }
+    return { side, path, barIndex, openedButton, buttons };
+}
+
+/** Tapping the bar button of a nested menu goes back one level. */
+function menuAfterBarTap(
+    visibleMenu: VisibleMenu | null,
+    bar: ButtonBar,
+    side: ScaffoldSide,
+    barIndex: number,
+): OpenMenu | null {
+    let barButtonPath: number[] = [];
+    if (!bar[side].isCollapsed) {
+        barButtonPath = [barIndex];
+    }
+
+    if (visibleMenu?.side === side && visibleMenu.barIndex === barIndex) {
+        if (visibleMenu.path.length === barButtonPath.length) {
+            return null;
+        }
+        return { side, path: visibleMenu.path.slice(0, -1) };
+    }
+    return { side, path: barButtonPath };
+}
+
+function tapHandler(
+    button: ScaffoldButton,
+    menuAfterTap: OpenMenu | null,
+    setOpenMenu: (menu: OpenMenu | null) => void,
+): (() => void) | undefined {
+    if (button.children && button.children.length > 0) {
+        return () => setOpenMenu(menuAfterTap);
+    }
+    const onClick = button.onClick;
+    if (!onClick) {
+        return undefined;
+    }
+    return () => {
+        setOpenMenu(null);
+        onClick();
+    };
+}

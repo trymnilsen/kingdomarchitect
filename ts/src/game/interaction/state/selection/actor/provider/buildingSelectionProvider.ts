@@ -10,7 +10,7 @@ import type { SelectedWorldItem } from "../../../../selection/selectedWorldItem.
 import type { Entity } from "../../../../../entity/entity.ts";
 import type { StateContext } from "../../../../handler/stateContext.ts";
 import type { ButtonCollection } from "../../../../view/buttonCollection.ts";
-import type { UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import type { ScaffoldButton } from "../../../../view/scaffoldButton.ts";
 import type { ActorSelectionProvider } from "./actorSelectionProvider.ts";
 import { emptySelection } from "./actorSelectionProvider.ts";
 import { StockpileState } from "../../../stockpile/stockpileState.ts";
@@ -27,7 +27,7 @@ export class BuildingSelectionProvider implements ActorSelectionProvider {
         }
 
         const entity = selection.entity;
-        const left: UIActionbarItem[] = [];
+        const left: ScaffoldButton[] = [];
 
         if (entity.getEcsComponent(StockpileComponentId)) {
             left.push(
@@ -69,7 +69,7 @@ export class BuildingSelectionProvider implements ActorSelectionProvider {
     private garrisonButton(
         stateContext: StateContext,
         tower: Entity,
-    ): UIActionbarItem {
+    ): ScaffoldButton {
         const setPriority = (priority: StationPriority) => () => {
             stateContext.commandDispatcher(
                 SetStationPriorityCommand(tower, priority),
@@ -107,7 +107,7 @@ export class BuildingSelectionProvider implements ActorSelectionProvider {
     private searchlightButton(
         stateContext: StateContext,
         tower: Entity,
-    ): UIActionbarItem {
+    ): ScaffoldButton {
         const setMode = (mode: "auto" | "N" | "E" | "S" | "W") => () => {
             stateContext.commandDispatcher(
                 SetSearchlightModeCommand(tower, mode),

@@ -18,7 +18,7 @@ import {
 } from "../../../../../job/windmillJob.ts";
 import { countJobsForBuilding } from "../../../../../job/jobQuery.ts";
 import { windmill } from "../../../../../../data/building/food/windmill.ts";
-import type { UIActionbarItem } from "../../../../view/uiActionbar.ts";
+import type { ScaffoldButton } from "../../../../view/scaffoldButton.ts";
 
 export class WindmillSelectionProvider implements ActorSelectionProvider {
     provideButtons(
@@ -47,7 +47,7 @@ export class WindmillSelectionProvider implements ActorSelectionProvider {
 
         const actionText = queuedCount > 0 ? `Farm (${queuedCount})` : "Farm";
 
-        const leftButtons: UIActionbarItem[] = [
+        const leftButtons: ScaffoldButton[] = [
             {
                 text: actionText,
                 icon: spriteRefs.empty_sprite,
