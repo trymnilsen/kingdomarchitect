@@ -99,7 +99,12 @@ function updateBehaviorAgent(
     if (agent.pendingReplan !== undefined || agent.actionQueue.length === 0) {
         log.debug(`Entity ${entity.id} selecting behavior`);
         stats.selectionsRun++;
+        const before = { ...agent };
         selectBehavior(entity, agent, resolver, stats);
+        // Idle agents select every tick, don't send them if nothing changed
+        if (agent.actionQueue.length === 0 && hasPlanChanged(before, agent)) {
+            entity.invalidateComponent(BehaviorAgentComponentId);
+        }
     }
 
     // Execute the current action in the queue
@@ -156,6 +161,20 @@ function updateBehaviorAgent(
         entity.invalidateComponent(BehaviorAgentComponentId);
         // result.kind === "running". Keep the action in the queue. It runs again next tick.
     }
+}
+
+function hasPlanChanged(
+    before: BehaviorAgentComponent,
+    after: BehaviorAgentComponent,
+): boolean {
+    return (
+        // Clearing the plan always creates a new array
+        before.actionQueue.length !== after.actionQueue.length ||
+        before.currentBehaviorName !== after.currentBehaviorName ||
+        before.currentBehaviorUtility !== after.currentBehaviorUtility ||
+        before.hysteresis !== after.hysteresis ||
+        before.pendingReplan !== after.pendingReplan
+    );
 }
 
 /**

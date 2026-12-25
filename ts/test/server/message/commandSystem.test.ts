@@ -56,6 +56,9 @@ import {
     BehaviorAgentComponentId,
 } from "../../../src/game/component/behaviorAgentComponent.ts";
 
+import { planksRecipe } from "../../../src/data/crafting/recipes/carpenterRecipes.ts";
+import { CancelCraftingJobCommand } from "../../../src/server/message/command/cancelCraftingJobCommand.ts";
+import { createCraftingJob } from "../../../src/game/job/craftingJob.ts";
 import { CollectItemJob } from "../../../src/game/job/collectItemJob.ts";
 import { isTargetOfJob } from "../../../src/game/job/job.ts";
 import {
@@ -134,6 +137,38 @@ describe("commandSystem", () => {
             assert.ok(updatedJobQueue);
             assert.strictEqual(updatedJobQueue.jobs.length, 1);
             assert.strictEqual(updatedJobQueue.jobs[0].id, "collectItem");
+        });
+    });
+
+    describe("CancelCraftingJobCommand", () => {
+        it("removes one queued job of the recipe", () => {
+            const { root, playerKingdom } = createRootWithKingdom();
+            const otherRecipe = { ...planksRecipe, id: "other-recipe" };
+            const claimed = createCraftingJob("building-42", planksRecipe);
+            claimed.claimedBy = "worker-7";
+            const other = createCraftingJob("building-42", otherRecipe);
+            const first = createCraftingJob("building-42", planksRecipe);
+            const second = createCraftingJob("building-42", planksRecipe);
+            const queue =
+                playerKingdom.requireEcsComponent(JobQueueComponentId);
+            queue.jobs = [claimed, other, first, second];
+
+            const system = createCommandSystem(
+                createTestPersistenceManager(),
+                new GameTime(),
+            );
+            system.onGameMessage?.(root, {
+                type: CommandGameMessageType,
+                command: CancelCraftingJobCommand(
+                    "building-42",
+                    planksRecipe.id,
+                ),
+            });
+
+            assert.strictEqual(queue.jobs.length, 3);
+            assert.strictEqual(queue.jobs[0], claimed);
+            assert.strictEqual(queue.jobs[1], other);
+            assert.strictEqual(queue.jobs[2], second);
         });
     });
 

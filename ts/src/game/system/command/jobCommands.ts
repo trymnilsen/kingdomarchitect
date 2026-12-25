@@ -1,4 +1,5 @@
 import { log } from "../../../common/logging/logger.ts";
+import type { CancelCraftingJobCommand } from "../../../server/message/command/cancelCraftingJobCommand.ts";
 import type { PrioritiseJobCommand } from "../../../server/message/command/prioritiseJobCommand.ts";
 import type { QueueJobCommand } from "../../../server/message/command/queueJobCommand.ts";
 import {
@@ -7,10 +8,11 @@ import {
 } from "../../component/jobQueueComponent.ts";
 import { findPlayerKingdom } from "../../component/playerKingdomComponent.ts";
 import type { Entity } from "../../entity/entity.ts";
+import { cancelCraftingJob } from "../../job/craftingJobQuery.ts";
 import { findJobsToPrioritise, JobPriority } from "../../job/jobPriority.ts";
 
 /**
- * Handlers that add jobs to the player kingdom's queue or prioritise them.
+ * Handlers that add, cancel or prioritise jobs in the player kingdom's queue.
  */
 export function queueJob(root: Entity, command: QueueJobCommand) {
     const playerKingdom = findPlayerKingdom(root);
@@ -24,6 +26,19 @@ export function queueJob(root: Entity, command: QueueJobCommand) {
     // No explicit worker notification: idle workers re-select every tick, so
     // they pick up the newly queued job on their own next tick.
     playerKingdom.invalidateComponent(JobQueueComponentId);
+}
+
+export function cancelQueuedCraftingJob(
+    root: Entity,
+    command: CancelCraftingJobCommand,
+) {
+    const playerKingdom = findPlayerKingdom(root);
+    if (!playerKingdom) {
+        log.error("Player kingdom not found, cannot cancel crafting job");
+        return;
+    }
+
+    cancelCraftingJob(playerKingdom, command.buildingId, command.recipeId);
 }
 
 export function prioritiseJob(root: Entity, command: PrioritiseJobCommand) {

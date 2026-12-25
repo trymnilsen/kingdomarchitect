@@ -1,17 +1,13 @@
 import type { ComponentDescriptor } from "../../../../ui/declarative/ui.ts";
 import type { Entity } from "../../../entity/entity.ts";
 import { InteractionState } from "../../handler/interactionState.ts";
-import {
-    FarmComponentId,
-    type FarmComponent,
-} from "../../../component/farmComponent.ts";
+import { FarmComponentId } from "../../../component/farmComponent.ts";
 import { cropDefinitions } from "../../../../data/crop/cropDefinitions.ts";
 import { bookSelectionView } from "../../view/bookSelectionView.ts";
 import { SetFarmCropCommand } from "../../../../server/message/command/setFarmCropCommand.ts";
 
 export class CropSelectionState extends InteractionState {
     private _entity: Entity;
-    private _farmComponent: FarmComponent;
     private _selectedCropIndex: number = 0;
 
     override get isModal(): boolean {
@@ -31,7 +27,6 @@ export class CropSelectionState extends InteractionState {
             );
         }
         this._entity = entity;
-        this._farmComponent = farmComponent;
 
         // Seed the selection from the farm's current crop, falling back to the
         // first crop when the farm holds one the book does not list.
@@ -42,11 +37,12 @@ export class CropSelectionState extends InteractionState {
     }
 
     override getView(): ComponentDescriptor | null {
+        const farmComponent = this._entity.requireEcsComponent(FarmComponentId);
         const crops = cropDefinitions;
         return bookSelectionView({
             entries: crops,
             currentIndex: crops.findIndex(
-                (crop) => crop.cropId === this._farmComponent.cropId,
+                (crop) => crop.cropId === farmComponent.cropId,
             ),
             selectedIndex: this._selectedCropIndex,
             onSelected: (index: number) => {

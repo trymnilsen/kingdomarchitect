@@ -6,6 +6,10 @@ import {
     type BuildCommand,
 } from "../../server/message/command/buildCommand.ts";
 import {
+    CancelCraftingJobCommandId,
+    type CancelCraftingJobCommand,
+} from "../../server/message/command/cancelCraftingJobCommand.ts";
+import {
     ChangeOccupationCommandId,
     type ChangeOccupationCommand,
 } from "../../server/message/command/changeOccupationCommand.ts";
@@ -105,7 +109,11 @@ import { setOutputPolicy } from "./command/outputPolicyCommands.ts";
 import { setFarmCrop } from "./command/farmCommands.ts";
 import { setGateOpen } from "./command/gateCommands.ts";
 import { consumeItem } from "./command/inventoryCommands.ts";
-import { prioritiseJob, queueJob } from "./command/jobCommands.ts";
+import {
+    cancelQueuedCraftingJob,
+    prioritiseJob,
+    queueJob,
+} from "./command/jobCommands.ts";
 import { setPlayerCommand } from "./command/playerCommands.ts";
 import {
     setSearchlightMode,
@@ -164,6 +172,12 @@ function onGameMessage(
             break;
         case QueueJobCommandId:
             queueJob(root, message.command as QueueJobCommand);
+            break;
+        case CancelCraftingJobCommandId:
+            cancelQueuedCraftingJob(
+                root,
+                message.command as CancelCraftingJobCommand,
+            );
             break;
         case EquipItemCommandId:
             equipItem(root, message.command as EquipItemCommand);

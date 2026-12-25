@@ -31,7 +31,6 @@ export function buildGroundUpdate(
             chunkX: chunk.chunkX,
             chunkY: chunk.chunkY,
             volume: chunk.volume.id,
-            // not copied since terrain never changes and the local client can share it
             terrain: chunk.terrain,
         });
     }

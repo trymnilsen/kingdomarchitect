@@ -3,7 +3,6 @@ import type { Entity } from "../../../entity/entity.ts";
 import { InteractionState } from "../../handler/interactionState.ts";
 import {
     RoleComponentId,
-    type RoleComponent,
     type WorkerRole,
 } from "../../../component/worker/roleComponent.ts";
 import {
@@ -19,7 +18,6 @@ import { SetRolePriorityCommand } from "../../../../server/message/command/setRo
  */
 export class RolePriorityState extends InteractionState {
     private _entity: Entity;
-    private _roleComponent: RoleComponent;
     private _selectedRole: WorkerRole;
 
     override get isModal(): boolean {
@@ -39,14 +37,14 @@ export class RolePriorityState extends InteractionState {
             );
         }
         this._entity = entity;
-        this._roleComponent = roleComponent;
         this._selectedRole = roleComponent.dutyPriority[0];
     }
 
     override getView(): ComponentDescriptor | null {
+        const roleComponent = this._entity.requireEcsComponent(RoleComponentId);
         const order: RoleOrder = {
-            dutyPriority: this._roleComponent.dutyPriority,
-            permittedDutyCount: this._roleComponent.permittedDutyCount,
+            dutyPriority: roleComponent.dutyPriority,
+            permittedDutyCount: roleComponent.permittedDutyCount,
         };
 
         return rolePriorityView({

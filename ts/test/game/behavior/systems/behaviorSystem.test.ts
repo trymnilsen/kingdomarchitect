@@ -16,6 +16,7 @@ import { BehaviorName } from "../../../../src/game/behavior/behaviors/behaviorNa
 import type { BehaviorActionData } from "../../../../src/game/behavior/actions/actionData.ts";
 import { createPerformJobBehavior } from "../../../../src/game/behavior/behaviors/performJobBehavior.ts";
 import { planBuildBuilding } from "../../../../src/game/job/planner/buildBuildingPlanner.ts";
+import { InvalidationTracker } from "../behaviorTestHelpers.ts";
 import {
     ROLE_RANK_STEP,
     TOP_ROLE_UTILITY,
@@ -486,6 +487,28 @@ describe("BehaviorSystem", () => {
             assert.strictEqual(agent.actionQueue.length, 0);
             assert.strictEqual(agent.pendingReplan, undefined);
             assert.strictEqual(agent.currentBehaviorName, null);
+        });
+
+        it("reports an agent once when it goes idle", () => {
+            const { root, worker } = createTestScene();
+            const agent = worker.getEcsComponent(BehaviorAgentComponentId)!;
+            agent.hysteresis = { behaviorName: BehaviorName.PerformJob };
+            agent.pendingReplan = undefined;
+            const tracker = new InvalidationTracker();
+            tracker.attach(root);
+            const system = createBehaviorSystem(() => []);
+
+            system.onUpdate!(root, 1);
+            assert.strictEqual(agent.hysteresis, null);
+            assert.ok(
+                tracker.wasInvalidated("worker", BehaviorAgentComponentId),
+            );
+
+            tracker.clear();
+            system.onUpdate!(root, 2);
+            assert.ok(
+                !tracker.wasInvalidated("worker", BehaviorAgentComponentId),
+            );
         });
     });
 });

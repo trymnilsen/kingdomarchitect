@@ -14,8 +14,12 @@ export const hungerSystem: EcsSystem = {
     onUpdate: (root: Entity, _tick: number) => {
         const entitiesWithHunger = root.queryComponents(HungerComponentId);
 
-        for (const [_entity, hungerComponent] of entitiesWithHunger) {
+        for (const [entity, hungerComponent] of entitiesWithHunger) {
+            const currentHunger = hungerComponent.hunger;
             increaseHunger(hungerComponent, hungerComponent.hungerRate);
+            if (hungerComponent.hunger !== currentHunger) {
+                entity.invalidateComponent(HungerComponentId);
+            }
         }
     },
 };

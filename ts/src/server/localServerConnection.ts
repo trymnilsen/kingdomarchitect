@@ -91,7 +91,7 @@ export class LocalServerConnection implements GameServerConnection {
         }
         const message: CommandGameMessage = {
             type: "command",
-            command: command,
+            command: structuredClone(command),
         };
         this.gameServer.onMessage(message);
     }
