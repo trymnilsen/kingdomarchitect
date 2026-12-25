@@ -1,51 +1,25 @@
 import type { Entity } from "../../entity/entity.ts";
-import { isImpassableStructure } from "../../component/traversalComponent.ts";
-import { queryEntity } from "../../map/query/queryEntity.ts";
+import { findBuildingToLeave } from "../grounding.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
-import { isManningStation } from "../../component/stationQuery.ts";
+import { BehaviorName } from "./behaviorName.ts";
 
 /**
- * Utility above normal work (performJob = 50), hauling, player commands and combat
- * (both 90), so a worker left standing on a building always grounds itself before
- * doing anything else, including work it could otherwise perform from the rooftop
- * via adjacency. It sits below an urgent sleep or meal, which can climb past
- * this: sleeping inside one's own house is legitimate and should win. Once that
- * plan finishes, this behaviour steps the worker back outside.
+ * The lowest of all behaviors. Workers with something to do have already been
+ * told to get down by startFromGround.
  */
-const STEP_OUTSIDE_UTILITY = 92;
+const STEP_OUTSIDE_UTILITY = 1;
 
 /**
- * Self-healing "get off the building" behaviour. `stepOnto` lets a worker stand on
- * an otherwise-impassable building to sleep, craft or operate it, but nothing
- * guaranteed they came back down afterwards: any follow-up action that only needs
- * to be adjacent to its target is satisfied from the building's own tile, so the
- * worker would keep working from the rooftop. A failed on-building action is worse,
- * clearing the queue and stranding them.
- *
- * Behaviour selection only runs at replan time (queue empty or action failed), so
- * this never interrupts active on-building work. It fires once that work
- * has ended or been abandoned, expands to a single `stepOff`, and then (no longer
- * standing on a building) becomes invalid, so it self-terminates without looping.
+ * For workers who run out of things to do while on top of a building, for
+ * example after sleeping or crafting there.
  */
 export function createStepOutsideBehavior(): Behavior {
     return {
-        name: "stepOutside",
+        name: BehaviorName.StepOutside,
 
         isValid(entity: Entity): boolean {
-            const root = entity.getRootEntity();
-            const occupants = queryEntity(root, entity.worldPosition);
-            if (
-                !occupants.some((occupant) => isImpassableStructure(occupant))
-            ) {
-                return false;
-            }
-            // A guard manning its (enabled) station belongs on the building tile.
-            // Grounding it would make it oscillate on and off the post.
-            if (isManningStation(entity)) {
-                return false;
-            }
-            return true;
+            return findBuildingToLeave(entity) !== null;
         },
 
         utility(_entity: Entity): number {

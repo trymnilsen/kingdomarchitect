@@ -216,15 +216,13 @@ function entitySelectionInfo(
             subtitle = "no roles assigned";
         } else {
             const behaviorName = behaviorAgent.currentBehaviorName ?? "idle";
-            if (behaviorName === "stepOutside") {
+            const actionType = behaviorAgent.actionQueue[0]?.type;
+            if (actionType === "stepOff") {
                 subtitle = "stepping outside";
+            } else if (actionType) {
+                subtitle = `${behaviorName} - ${actionType}`;
             } else {
-                const actionType = behaviorAgent.actionQueue[0]?.type;
-                if (actionType) {
-                    subtitle = `${behaviorName} - ${actionType}`;
-                } else {
-                    subtitle = behaviorName;
-                }
+                subtitle = behaviorName;
             }
         }
     }

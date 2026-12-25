@@ -8,6 +8,7 @@ import type { BehaviorActionData } from "../actions/actionData.ts";
 import { planAttack } from "../planners/attackPlanner.ts";
 import { AttackTargetKind } from "../../../data/combat/attackProfileDefinition.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 
 /**
  * Utility when the top threat is damage-sourced: someone is hitting this
@@ -34,7 +35,7 @@ const INTRUSION_UTILITY = 75;
  */
 export function createEngageInCombatBehavior(): Behavior {
     return {
-        name: "engageInCombat",
+        name: BehaviorName.EngageInCombat,
 
         isValid(entity: Entity): boolean {
             const threat = entity.getEcsComponent(ThreatMapComponentId);

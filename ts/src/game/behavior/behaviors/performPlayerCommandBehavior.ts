@@ -10,6 +10,7 @@ import {
     isHeldEmpty,
 } from "../../component/heldItemComponent.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import { log } from "../../../common/logging/logger.ts";
 import { findFreeAdjacentTile } from "../dropItem.ts";
 import { planEquipCommand } from "../planners/equipCommandPlanner.ts";
@@ -28,7 +29,7 @@ export const PLAYER_COMMAND_UTILITY = 90;
  */
 export function createPerformPlayerCommandBehavior(): Behavior {
     return {
-        name: "performPlayerCommand",
+        name: BehaviorName.PerformPlayerCommand,
 
         isValid(entity: Entity): boolean {
             const agent = getBehaviorAgent(entity);

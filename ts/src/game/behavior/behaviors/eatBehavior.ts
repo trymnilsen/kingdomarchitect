@@ -21,6 +21,7 @@ import { ResourceHarvestMode } from "../../../data/inventory/items/naturalResour
 import type { Entity } from "../../entity/entity.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import { planDepositHeld } from "../../job/planner/planDepositHeld.ts";
 
 export const HUNGER_THRESHOLD = 40;
@@ -30,7 +31,7 @@ const MAX_UTILITY = 85;
 
 export function createEatBehavior(): Behavior {
     return {
-        name: "eat",
+        name: BehaviorName.Eat,
 
         isValid(entity: Entity): boolean {
             const hunger = entity.getEcsComponent(HungerComponentId);

@@ -11,6 +11,7 @@ import { getSettlementEntity } from "../../entity/settlementQueries.ts";
 import type { Entity } from "../../entity/entity.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import type {
     StockpileDeficit,
     StockpileSurplus,
@@ -29,7 +30,7 @@ export const RESTOCK_UTILITY = 15;
  */
 export function createRestockBehavior(): Behavior {
     return {
-        name: "restock",
+        name: BehaviorName.Restock,
 
         isValid(entity: Entity): boolean {
             const held = entity.getEcsComponent(HeldItemComponentId);

@@ -6,6 +6,7 @@ import type { JobQueueComponent } from "../../component/jobQueueComponent.ts";
 import type { Jobs } from "../../job/job.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import {
     canExecuteBuildJob,
     type BuildBuildingJob,
@@ -16,7 +17,7 @@ import {
     releaseClaimedJob,
     suspendJobInQueue,
 } from "../../job/jobLifecycle.ts";
-import { CraftingJobId, type CraftingJob } from "../../job/craftingJob.ts";
+import { CraftingJobId } from "../../job/craftingJob.ts";
 import { WindmillJobId, type WindmillJob } from "../../job/windmillJob.ts";
 import {
     ProductionJobId,
@@ -32,6 +33,8 @@ import {
     isHeldEmpty,
 } from "../../component/heldItemComponent.ts";
 import { getResourceById } from "../../../data/inventory/items/naturalResource.ts";
+import { findActiveCrafter } from "../../job/activeCrafter.ts";
+import { getJobPriority } from "../../job/jobPriority.ts";
 import { getJobTargetPosition } from "../../job/jobQuery.ts";
 import {
     RoleComponentId,
@@ -76,7 +79,7 @@ export function createPerformJobBehavior(
     claimRequiresEmptyHand: boolean = false,
 ): Behavior {
     return {
-        name: "performJob",
+        name: BehaviorName.PerformJob,
 
         isValid(entity: Entity): boolean {
             // A worker who excluded the Worker role draws nothing from the job
@@ -202,8 +205,8 @@ function releaseClaimIfHeld(
 }
 
 /**
- * Walk takeable jobs from cheapest to most expensive and claim the first one
- * that plans to a non-empty action list.
+ * Go through the takeable jobs and claim the first one that plans to a non-empty
+ * action list. Highest priority goes first, then lowest cost.
  *
  * Trying candidates in order keeps one unplannable job from starving the queue.
  * canTakeJob is cheap and cannot know what the planner knows, such as whether a
@@ -231,11 +234,11 @@ function claimNextPlannableJob(
     skipJob: Jobs | null,
 ): BehaviorActionData[] {
     // Cost combines distance and queue position so workers prefer nearby jobs
-    // but still respect rough priority order (earlier jobs score lower queue
+    // but still respect rough queue order (earlier jobs score lower queue
     // cost). baseCost provides a floor so a job at distance 0 doesn't get an
     // unfair advantage purely from its index relative to other close-by jobs.
     const baseCost = 10;
-    const candidates: { job: Jobs; cost: number }[] = [];
+    const candidates: { job: Jobs; priority: number; cost: number }[] = [];
     for (let i = 0; i < jobQueue.jobs.length; i++) {
         const job = jobQueue.jobs[i];
         if (job === skipJob) {
@@ -259,9 +262,15 @@ function claimNextPlannableJob(
         }
         const cost =
             baseCost + distance(worker.worldPosition, targetPosition) + i;
-        candidates.push({ job, cost });
+        const priority = getJobPriority(root, worker, job, jobQueue);
+        candidates.push({ job, priority, cost });
     }
-    candidates.sort((a, b) => a.cost - b.cost);
+    candidates.sort((a, b) => {
+        if (a.priority !== b.priority) {
+            return b.priority - a.priority;
+        }
+        return a.cost - b.cost;
+    });
 
     for (const candidate of candidates) {
         const job = candidate.job;
@@ -393,10 +402,18 @@ function canExecuteJob(
                 workerEntity,
             );
         case "craftingJob":
-            return noClaimedJobAtBuilding(
-                jobQueue,
-                CraftingJobId,
-                (job as CraftingJob).targetBuilding,
+            return (
+                noClaimedJobAtBuilding(
+                    jobQueue,
+                    CraftingJobId,
+                    job.targetBuilding,
+                ) &&
+                !belongsToAnotherCrafter(
+                    root,
+                    job.targetBuilding,
+                    workerEntity,
+                    jobQueue,
+                )
             );
         case "windmillJob":
             return noClaimedJobAtBuilding(
@@ -459,4 +476,14 @@ function noClaimedJobAtBuilding(
             (j as { targetBuilding?: string }).targetBuilding ===
                 targetBuilding,
     );
+}
+
+function belongsToAnotherCrafter(
+    root: Entity,
+    buildingId: string,
+    worker: Entity,
+    jobQueue: JobQueueComponent,
+): boolean {
+    const crafter = findActiveCrafter(root, buildingId, jobQueue);
+    return crafter !== null && crafter.id !== worker.id;
 }

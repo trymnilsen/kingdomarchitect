@@ -1,4 +1,4 @@
-import type { Point } from "../../../common/point.ts";
+import { isPointAdjacentTo, type Point } from "../../../common/point.ts";
 import type { InventoryItem } from "../../../data/inventory/inventoryItem.ts";
 import { ChunkMapComponentId } from "../../component/chunkMapComponent.ts";
 import {
@@ -8,8 +8,10 @@ import {
 import { findAcceptingStockpile } from "../../entity/findAcceptingStockpile.ts";
 import type { Entity } from "../../entity/entity.ts";
 import { findDropPosition } from "../dropItem.ts";
+import { findBuildingToLeave } from "../grounding.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 
 /** Below every duty. Emptying your hands is what happens between duties. */
 export const DEPOSIT_HELD_UTILITY = 15;
@@ -23,7 +25,7 @@ export const DEPOSIT_HELD_UTILITY = 15;
  */
 export function createDepositHeldBehavior(): Behavior {
     return {
-        name: "depositHeld",
+        name: BehaviorName.DepositHeld,
 
         isValid(entity: Entity): boolean {
             const held = entity.getEcsComponent(HeldItemComponentId);
@@ -49,12 +51,7 @@ export function createDepositHeldBehavior(): Behavior {
 
             const stockpile = findAcceptingStockpile(entity, held.item!.id);
             if (stockpile) {
-                return [
-                    {
-                        type: "depositToStockpile",
-                        stockpileId: stockpile.id,
-                    },
-                ];
+                return planDeposit(entity, stockpile);
             }
 
             const root = entity.getRootEntity();
@@ -73,6 +70,25 @@ export function createDepositHeldBehavior(): Behavior {
             ];
         },
     };
+}
+
+/**
+ * A worker on top of a building can reach a stockpile next to it without getting
+ * down. This lets a crafter stay on the building between crafts.
+ */
+function planDeposit(entity: Entity, stockpile: Entity): BehaviorActionData[] {
+    const deposit: BehaviorActionData = {
+        type: "depositToStockpile",
+        stockpileId: stockpile.id,
+    };
+    if (!isPointAdjacentTo(stockpile.worldPosition, entity.worldPosition)) {
+        return [deposit];
+    }
+    const building = findBuildingToLeave(entity);
+    if (!building) {
+        return [deposit];
+    }
+    return [{ type: "stepOnto", targetId: building.id }, deposit];
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { Point } from "../../common/point.ts";
 import type { Entity } from "../entity/entity.ts";
 import type { BehaviorActionData } from "../behavior/actions/actionData.ts";
+import type { BehaviorName } from "../behavior/behaviors/behaviorName.ts";
 import type { AttackTarget } from "../combat/attackTarget.ts";
 import type { EquipmentSlot } from "./equipmentComponent.ts";
 
@@ -62,7 +63,7 @@ export interface BehaviorAgentComponent {
      * reads this, so it is cleared the moment a plan ends. See clearBehavior
      * and concludeActivePlan in BehaviorSystem.
      */
-    currentBehaviorName: string | null;
+    currentBehaviorName: BehaviorName | null;
     /**
      * The utility score of the currently-running behavior, set during replan.
      * Used by the displacement system to determine how much resistance this entity
@@ -80,7 +81,7 @@ export interface BehaviorAgentComponent {
      * paths dropped the bonus. Never read by the UI. Wrapped in an object so the
      * field name documents its purpose and it can carry more later if needed.
      */
-    hysteresis: { behaviorName: string } | null;
+    hysteresis: { behaviorName: BehaviorName } | null;
     pendingReplan?: PendingReplan;
     playerCommand?: PlayerCommand;
 }

@@ -1,7 +1,11 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { ScenarioHarness } from "./scenarioHarness.ts";
-import { pointEquals, type Point } from "../../../src/common/point.ts";
+import {
+    adjacentPoints,
+    pointEquals,
+    type Point,
+} from "../../../src/common/point.ts";
 import { isImpassableStructure } from "../../../src/game/component/traversalComponent.ts";
 import { queryEntity } from "../../../src/game/map/query/queryEntity.ts";
 import { createResourceComponent } from "../../../src/game/component/resourceComponent.ts";
@@ -10,6 +14,12 @@ import {
     HealthComponentId,
 } from "../../../src/game/component/healthComponent.ts";
 import { EnergyComponentId } from "../../../src/game/component/energyComponent.ts";
+import {
+    HeldItemComponentId,
+    setHeldItem,
+} from "../../../src/game/component/heldItemComponent.ts";
+import { WarmthComponentId } from "../../../src/game/component/warmthComponent.ts";
+import { woodResourceItem } from "../../../src/data/inventory/items/resources.ts";
 import { CollectResourceJob } from "../../../src/game/job/collectResourceJob.ts";
 import { ResourceHarvestMode } from "../../../src/data/inventory/items/naturalResource.ts";
 import { woodenHouse } from "../../../src/data/building/wood/house.ts";
@@ -22,9 +32,8 @@ import { Entity } from "../../../src/game/entity/entity.ts";
  * to bring them back down: any follow-up action that only needs to be *adjacent*
  * to its target is satisfied from the building's own tile, so the worker would
  * keep working from the rooftop, and a failed on-building action left them stuck
- * there. This behaviour has high utility whenever a worker stands on an impassable
- * building and expands to a single `stepOff`, so the worker grounds itself the
- * moment it has no plan that keeps it up there.
+ * there. The behavior system makes them step off before they start on a plan, and
+ * this behaviour takes care of workers who have no plan.
  *
  * These run the real system pipeline (behaviour selection + action execution) via
  * the harness, so they exercise the actual resolver wiring, not the action alone.
@@ -71,15 +80,14 @@ describe("step-outside scenario tests", () => {
         const worker = harness.addWorker("worker", { x: 12, y: 10 });
         // Tree is cardinally adjacent to the building the worker stands on, so a
         // worker left on the rooftop is already "adjacent" and could chop without
-        // moving. stepOutside must win first and ground the worker.
+        // moving. It has to step off first.
         const tree = addTree(harness, { x: 13, y: 10 });
         harness.queueJob(CollectResourceJob(tree, ResourceHarvestMode.Chop));
 
         harness.tickUntil(() => !isOnBuilding(harness, worker), 60);
 
         // At the moment the worker leaves the building the tree must be untouched.
-        // If stepOutside did not outrank performJob, the worker would have chopped
-        // from the rooftop and the tree would be damaged or already gone by now.
+        // A worker chopping from the rooftop would have damaged it by now.
         const liveTree = harness.root.findEntity("tree");
         const health = liveTree?.getEcsComponent(HealthComponentId);
         assert.ok(
@@ -157,6 +165,73 @@ describe("step-outside scenario tests", () => {
             { x: 13, y: 10 },
             "worker should step onto the freed tile",
         );
+    });
+
+    it("lets an exhausted worker boxed in on a building sleep where it stands", () => {
+        const harness = new ScenarioHarness();
+        harness.placeBuilding("center", { x: 12, y: 10 });
+        harness.placeBuilding("n", { x: 12, y: 9 });
+        harness.placeBuilding("s", { x: 12, y: 11 });
+        harness.placeBuilding("w", { x: 11, y: 10 });
+        harness.placeBuilding("e", { x: 13, y: 10 });
+        const worker = harness.addWorker("worker", { x: 12, y: 10 });
+        const energy = worker.requireEcsComponent(EnergyComponentId);
+        energy.energy = 0;
+        energy.exhaustionLevel = 4;
+
+        harness.tickN(5);
+
+        assert.ok(energy.energy > 0, "the worker is regaining energy");
+    });
+
+    it("steps off before sleeping when there is room beside the building", () => {
+        const harness = new ScenarioHarness();
+        harness.placeBuilding("center", { x: 12, y: 10 });
+        const worker = harness.addWorker("worker", { x: 12, y: 10 });
+        const energy = worker.requireEcsComponent(EnergyComponentId);
+        energy.energy = energy.maxEnergy * 0.1;
+
+        harness.tickUntil(() => energy.energy > energy.maxEnergy * 0.1, 10);
+
+        assert.ok(!isOnBuilding(harness, worker));
+    });
+
+    it("lets a goblin boxed in on a building warm itself from there", () => {
+        const harness = new ScenarioHarness();
+        const { goblin } = harness.addGoblinCamp({ x: 20, y: 20 });
+        const center: Point = { x: 21, y: 21 };
+        harness.placeBuilding("center", center);
+        for (const [index, tile] of adjacentPoints(center).entries()) {
+            harness.placeBuilding(`side-${index}`, tile);
+        }
+        goblin.worldPosition = center;
+        const warmth = goblin.requireEcsComponent(WarmthComponentId);
+        warmth.warmth = 10;
+
+        harness.tickN(5);
+
+        assert.ok(warmth.warmth > 10, "the goblin is getting warmer");
+    });
+
+    it("hands goods to an adjacent stockpile before stepping off", () => {
+        const harness = new ScenarioHarness();
+        harness.placeBuilding(
+            "house",
+            { x: 12, y: 10 },
+            { building: woodenHouse },
+        );
+        const stockpile = harness.addStockpile("stockpile", { x: 13, y: 10 });
+        const worker = harness.addWorker("worker", { x: 12, y: 10 });
+        setHeldItem(
+            worker.requireEcsComponent(HeldItemComponentId),
+            woodResourceItem,
+            3,
+        );
+
+        harness.tickUntil(() => !isOnBuilding(harness, worker), 10);
+
+        assert.ok(!isOnBuilding(harness, worker));
+        assert.strictEqual(harness.getItemCount(stockpile, "wood"), 3);
     });
 
     it("self-terminates: a grounded worker does not flip back onto the building", () => {

@@ -4,14 +4,13 @@ import type { QueueJobCommand } from "../../../server/message/command/queueJobCo
 import {
     addJob,
     JobQueueComponentId,
-    moveJobToFront,
 } from "../../component/jobQueueComponent.ts";
 import { findPlayerKingdom } from "../../component/playerKingdomComponent.ts";
 import type { Entity } from "../../entity/entity.ts";
-import { isTargetOfJob } from "../../job/job.ts";
+import { findJobsToPrioritise, JobPriority } from "../../job/jobPriority.ts";
 
 /**
- * Handlers that add work to the player kingdom's job queue or reorder it.
+ * Handlers that add jobs to the player kingdom's queue or prioritise them.
  */
 export function queueJob(root: Entity, command: QueueJobCommand) {
     const playerKingdom = findPlayerKingdom(root);
@@ -44,16 +43,16 @@ export function prioritiseJob(root: Entity, command: PrioritiseJobCommand) {
 
     const jobQueue = playerKingdom.requireEcsComponent(JobQueueComponentId);
 
-    // Bump the first job that targets this entity to the front of the queue.
     // Searching only the player kingdom's own queue is itself the ownership
     // check: a job here is the player's work. Resources sit on world chunks
     // rather than under the kingdom, so an ancestor-based check would wrongly
-    // reject chop and mine jobs. No match means there is nothing to do.
-    const job = jobQueue.jobs.find((job) => isTargetOfJob(job, entity));
-    if (!job) {
+    // reject chop and mine jobs.
+    const jobs = findJobsToPrioritise(jobQueue, entity);
+    if (jobs.length === 0) {
         return;
     }
-
-    moveJobToFront(jobQueue, job);
+    for (const job of jobs) {
+        job.priority = JobPriority.Prioritised;
+    }
     playerKingdom.invalidateComponent(JobQueueComponentId);
 }

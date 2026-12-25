@@ -7,6 +7,8 @@ export interface CraftingJob extends Job {
     targetBuilding: string;
     /** The recipe being crafted */
     recipe: CraftingRecipe;
+    /** Who finished the previous craft at the building */
+    crafterId?: string;
 }
 
 export function createCraftingJob(

@@ -5,6 +5,7 @@ import type { Entity } from "../../../src/game/entity/entity.ts";
 import {
     isAtOrAdjacent,
     isPointAdjacentTo,
+    pointEquals,
 } from "../../../src/common/point.ts";
 import {
     addInventoryItem,
@@ -19,6 +20,8 @@ import { GroundItemComponentId } from "../../../src/game/component/groundItemCom
 import { woodResourceItem } from "../../../src/data/inventory/items/resources.ts";
 import { planksRecipe } from "../../../src/data/crafting/recipes/carpenterRecipes.ts";
 import { carpenter } from "../../../src/data/building/wood/carpenter.ts";
+import { SetPlayerCommand } from "../../../src/server/message/command/setPlayerCommand.ts";
+import { setPlayerCommand } from "../../../src/game/system/command/playerCommands.ts";
 import { createCraftingJob } from "../../../src/game/job/craftingJob.ts";
 import {
     getBehaviorAgent,
@@ -140,6 +143,31 @@ describe("craftAndHaul scenario tests", () => {
             harness.getItemCount(building, "wood"),
             0,
             "one set of inputs made the planks, none was spent twice",
+        );
+    });
+
+    it("takes up a player's order after the craft in hand, before hauling", () => {
+        const { harness, worker } = craftingYard();
+        harness.tickUntil(() => craftInProgress(worker), 40);
+
+        const destination = { x: 10, y: 14 };
+        setPlayerCommand(
+            harness.root,
+            SetPlayerCommand(worker.id, {
+                action: "move",
+                targetPosition: destination,
+            }),
+        );
+        harness.tickUntil(
+            () => pointEquals(worker.worldPosition, destination),
+            40,
+        );
+
+        assert.deepStrictEqual(worker.worldPosition, destination);
+        assert.strictEqual(
+            harness.getHeldAmount(worker, "planks"),
+            2,
+            "the craft was finished and its planks are still in hand",
         );
     });
 

@@ -2,6 +2,7 @@ import { isPointAdjacentTo } from "../../../../common/point.ts";
 import type { Entity } from "../../../entity/entity.ts";
 import type { BehaviorActionData } from "../../actions/actionData.ts";
 import type { Behavior } from "../behavior.ts";
+import { BehaviorName } from "../behaviorName.ts";
 import { RaidingComponentId } from "../../../component/raidingComponent.ts";
 import { BuildingComponentId } from "../../../component/buildingComponent.ts";
 import { HealthComponentId } from "../../../component/healthComponent.ts";
@@ -39,7 +40,7 @@ import { AttackTargetKind } from "../../../../data/combat/attackProfileDefinitio
  */
 export function createRaidBehavior(): Behavior {
     return {
-        name: "raid",
+        name: BehaviorName.Raid,
 
         isValid(entity: Entity): boolean {
             const raiding = entity.getEcsComponent(RaidingComponentId);

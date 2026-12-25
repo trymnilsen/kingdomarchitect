@@ -1,3 +1,4 @@
+import { isPointAdjacentTo } from "../../../common/point.ts";
 import type { Entity } from "../../entity/entity.ts";
 import { findNearestGroundPileWithItem } from "../../entity/findNearestGroundPileWithItem.ts";
 import type { BehaviorActionData } from "../../behavior/actions/actionData.ts";
@@ -132,12 +133,22 @@ export function planCrafting(
         const stockpileSources = findStockpilesWithItem(
             root,
             need.itemId,
-            worker.worldPosition,
+            buildingEntity.worldPosition,
         );
         if (stockpileSources.length > 0) {
             const nearest = stockpileSources[0];
             const fetchAmount = Math.min(nearest.availableAmount, need.deficit);
-            return [
+            const trip: BehaviorActionData[] = [];
+            // The worker can reach an adjacent stockpile from on top of the building
+            if (
+                isPointAdjacentTo(
+                    nearest.position,
+                    buildingEntity.worldPosition,
+                )
+            ) {
+                trip.push({ type: "stepOnto", targetId: job.targetBuilding });
+            }
+            trip.push(
                 {
                     type: "withdrawFromStockpile",
                     stockpileId: nearest.entity.id,
@@ -149,7 +160,8 @@ export function planCrafting(
                     targetEntityId: job.targetBuilding,
                     itemId: need.itemId,
                 },
-            ];
+            );
+            return trip;
         }
 
         const pile = findNearestGroundPileWithItem(

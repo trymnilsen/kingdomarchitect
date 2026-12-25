@@ -1,6 +1,7 @@
 import type { Entity } from "../../../entity/entity.ts";
 import type { BehaviorActionData } from "../../actions/actionData.ts";
 import type { Behavior } from "../behavior.ts";
+import { BehaviorName } from "../behaviorName.ts";
 import { WarmthComponentId } from "../../../component/warmthComponent.ts";
 import { GoblinUnitComponentId } from "../../../component/goblinUnitComponent.ts";
 import { RaidingComponentId } from "../../../component/raidingComponent.ts";
@@ -26,7 +27,7 @@ import { log } from "../../../../common/logging/logger.ts";
  */
 export function createKeepWarmBehavior(): Behavior {
     return {
-        name: "keepWarm",
+        name: BehaviorName.KeepWarm,
 
         isValid(entity: Entity): boolean {
             // A committed raider fights until it dies rather than going home to

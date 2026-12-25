@@ -16,6 +16,7 @@ import {
 } from "../../component/stationQuery.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 
 /** How long one watch lasts before the guard re-selects. */
 const HOLD_TICKS = 10;
@@ -33,7 +34,7 @@ const HOLD_TICKS = 10;
  */
 export function createGarrisonBehavior(): Behavior {
     return {
-        name: "garrison",
+        name: BehaviorName.Garrison,
 
         isValid(entity: Entity): boolean {
             if (getRoleRank(entity, WorkerRole.Guard) < 0) {

@@ -14,6 +14,7 @@ import {
     OutputPolicy,
 } from "../../component/outputPolicyComponent.ts";
 import type { Entity } from "../../entity/entity.ts";
+import { assignRemainingCrafts } from "../../job/activeCrafter.ts";
 import { completeClaimedJob } from "../../job/jobLifecycle.ts";
 import { DropMode, dropItemAtPosition } from "../dropItem.ts";
 import { ActionComplete, ActionRunning, type ActionResult } from "./action.ts";
@@ -136,6 +137,7 @@ export function executeCraftItemAction(
         entity.invalidateComponent(HeldItemComponentId);
 
         completeClaimedJob(entity);
+        assignRemainingCrafts(entity, buildingEntity.id);
         return ActionComplete;
     }
 

@@ -7,6 +7,7 @@ import {
 import type { Behavior } from "../behaviors/behavior.ts";
 import { executeAction } from "../actions/actionExecutor.ts";
 import { planApproach } from "../actions/actionApproach.ts";
+import { startFromGround } from "../grounding.ts";
 import { log } from "../../../common/logging/logger.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { FailureCause } from "../actions/action.ts";
@@ -369,11 +370,11 @@ function selectBehavior(
         // boundary (empty queue) or on a forced replan. In both cases a fresh plan
         // is what we want. A displaced worker needs a new path rather than the stale
         // cachedPath from its previous moveTo. There is no running head to preserve.
-        agent.actionQueue = newActions;
+        agent.actionQueue = startFromGround(entity, newActions);
         agent.pendingReplan = undefined;
         log.info(
             `Entity ${entity.id} selected behavior ${candidate.behavior.name} with utility ${candidate.utility}`,
-            { actions: JSON.stringify(newActions) },
+            { actions: JSON.stringify(agent.actionQueue) },
         );
         return;
     }

@@ -18,6 +18,7 @@ import {
 } from "../../light/hearthlight.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 
 /**
  * HaulBehavior: a Hauler walks to the nearest ground pile inside the hearthlight
@@ -32,7 +33,7 @@ import type { Behavior } from "./behavior.ts";
  */
 export function createHaulBehavior(): Behavior {
     return {
-        name: "haul",
+        name: BehaviorName.Haul,
 
         isValid(entity: Entity): boolean {
             if (getRoleRank(entity, WorkerRole.Hauler) < 0) {

@@ -16,6 +16,7 @@ import { queryEntity } from "../../query/queryEntity.ts";
 import {
     getBuildingTraversalWeight,
     isImpassableStructure,
+    TRAVERSAL_IMPASSABLE_THRESHOLD,
 } from "../../../component/traversalComponent.ts";
 
 export function isTileAvailable(point: Point, root: Entity): boolean {
@@ -30,6 +31,17 @@ export function isTileAvailable(point: Point, root: Entity): boolean {
     }
 
     return true;
+}
+
+/**
+ * Whether a unit could stand on the tile right now. isTileAvailable also says
+ * yes to tiles that another unit is standing on.
+ */
+export function isTileStandable(point: Point, root: Entity): boolean {
+    return (
+        isTileAvailable(point, root) &&
+        getWeightAtPoint(point, root) < TRAVERSAL_IMPASSABLE_THRESHOLD
+    );
 }
 
 export function getWeightAtPoint(point: Point, scope: Entity): number {

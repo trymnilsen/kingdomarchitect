@@ -14,6 +14,7 @@ import { BuildingComponentId } from "../../component/buildingComponent.ts";
 import type { SleepQuality } from "../actions/action.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import {
     resolveSleepEnergyPerTick,
     resolveSleepEnergyTarget,
@@ -48,7 +49,7 @@ function energyFraction(energy: EnergyComponent): number {
  */
 export function createSleepBehavior(): Behavior {
     return {
-        name: "sleep",
+        name: BehaviorName.Sleep,
 
         isValid(entity: Entity): boolean {
             const energy = entity.getEcsComponent(EnergyComponentId);

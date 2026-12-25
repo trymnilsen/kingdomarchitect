@@ -101,6 +101,47 @@ describe("craftingPlanner", () => {
         });
     });
 
+    describe("stockpile beside the building", () => {
+        function addAdjacentStockpile(root: Entity): Entity {
+            const adjacent = new Entity("adjacent");
+            adjacent.setEcsComponent(createStockpileComponent(200));
+            adjacent.setEcsComponent(createInventoryComponent());
+            root.addChild(adjacent);
+            adjacent.worldPosition = { x: 16, y: 13 };
+            return adjacent;
+        }
+
+        it("fetches from on top of the building, not from a store nearer the worker", () => {
+            const { root, worker, stockpile } = createTestScene();
+            stockpile.worldPosition = { x: 11, y: 8 };
+            const adjacent = addAdjacentStockpile(root);
+            for (const store of [stockpile, adjacent]) {
+                addInventoryItem(
+                    store.requireEcsComponent("Inventory"),
+                    woodResourceItem,
+                    10,
+                );
+            }
+
+            const job = createCraftingJob("building", planksRecipe);
+
+            assert.deepStrictEqual(planCrafting(root, worker, job), [
+                { type: "stepOnto", targetId: "building" },
+                {
+                    type: "withdrawFromStockpile",
+                    stockpileId: "adjacent",
+                    itemId: "wood",
+                    amount: 4,
+                },
+                {
+                    type: "depositToInventory",
+                    targetEntityId: "building",
+                    itemId: "wood",
+                },
+            ]);
+        });
+    });
+
     describe("temporary blockers suspend rather than delete the job", () => {
         it("keeps a queued craft in the queue (claim released) when no input source exists", () => {
             const { root, worker } = createTestScene();

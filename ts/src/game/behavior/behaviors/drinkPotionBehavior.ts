@@ -19,6 +19,7 @@ import { getSettlementEntity } from "../../entity/settlementQueries.ts";
 import type { Entity } from "../../entity/entity.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
 import type { Behavior } from "./behavior.ts";
+import { BehaviorName } from "./behaviorName.ts";
 import { planDepositHeld } from "../../job/planner/planDepositHeld.ts";
 
 export const DRINK_HP_FRACTION_THRESHOLD = 0.5;
@@ -34,7 +35,7 @@ const MAX_UTILITY = 85;
  */
 export function createDrinkPotionBehavior(): Behavior {
     return {
-        name: "drinkPotion",
+        name: BehaviorName.DrinkPotion,
 
         isValid(entity: Entity): boolean {
             const health = entity.getEcsComponent(HealthComponentId);

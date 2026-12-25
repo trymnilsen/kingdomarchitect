@@ -62,6 +62,7 @@ import {
     PrioritiseJobCommandId,
     type PrioritiseJobCommand,
 } from "../../../src/server/message/command/prioritiseJobCommand.ts";
+import { JobPriority } from "../../../src/game/job/jobPriority.ts";
 import { swordItem } from "../../../src/data/inventory/items/equipment.ts";
 import {
     SetRolePriorityCommandId,
@@ -168,15 +169,8 @@ describe("commandSystem", () => {
             return { root, playerKingdom, entityA, entityB, system };
         }
 
-        it("moves the target entity's job to the front of the queue", () => {
-            const { root, playerKingdom, entityA, entityB, system } =
-                setupQueueWithTwoTargets();
-
-            // Pre-state: entityA's job leads, entityB's trails.
-            const before =
-                playerKingdom.requireEcsComponent(JobQueueComponentId);
-            assert.ok(isTargetOfJob(before.jobs[0], entityA));
-            assert.ok(isTargetOfJob(before.jobs[1], entityB));
+        it("prioritises the target entity's job and leaves the others alone", () => {
+            const { root, playerKingdom, system } = setupQueueWithTwoTargets();
 
             const message: CommandGameMessage = {
                 type: CommandGameMessageType,
@@ -188,15 +182,12 @@ describe("commandSystem", () => {
 
             system.onGameMessage?.(root, message);
 
-            // entityB's job is now first. Nothing was added or removed.
-            const after =
+            const { jobs } =
                 playerKingdom.requireEcsComponent(JobQueueComponentId);
-            assert.strictEqual(after.jobs.length, 2);
-            assert.ok(
-                isTargetOfJob(after.jobs[0], entityB),
-                "entityB's job should be at the front of the queue",
+            assert.deepStrictEqual(
+                jobs.map((job) => job.priority),
+                [undefined, JobPriority.Prioritised],
             );
-            assert.ok(isTargetOfJob(after.jobs[1], entityA));
         });
 
         it("leaves the queue unchanged when no job targets the entity", () => {

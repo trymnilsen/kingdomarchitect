@@ -1,6 +1,7 @@
 import type { Entity } from "../../entity/entity.ts";
 import type { FailureCause } from "../actions/action.ts";
 import type { BehaviorActionData } from "../actions/actionData.ts";
+import type { BehaviorName } from "./behaviorName.ts";
 
 /**
  * A behavior represents a high-level goal or intention for an entity.
@@ -11,7 +12,7 @@ export interface Behavior {
     /**
      * Unique name for this behavior (used for tracking current behavior in component)
      */
-    name: string;
+    name: BehaviorName;
 
     /**
      * Check if this behavior is valid for the given entity in the current game state.

@@ -27,6 +27,8 @@ export interface Job {
     id: JobId;
     claimedBy?: string;
     constraint?: JobConstraint;
+    /** A JobPriority value, Normal when missing */
+    priority?: number;
 }
 
 export type Jobs =

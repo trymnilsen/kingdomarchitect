@@ -8,18 +8,15 @@ import {
 import { SelectedEntityItem } from "../../../../selection/selectedEntityItem.ts";
 import { JobQueueComponentId } from "../../../../../component/jobQueueComponent.ts";
 import { findPlayerKingdom } from "../../../../../component/playerKingdomComponent.ts";
-import { isTargetOfJob } from "../../../../../job/job.ts";
+import { findJobsToPrioritise } from "../../../../../job/jobPriority.ts";
 import { spriteRefs } from "../../../../../../asset/sprite.ts";
 import { PrioritiseJobCommand } from "../../../../../../server/message/command/prioritiseJobCommand.ts";
 
 /**
  * Adds a "Prioritise job" button to any entity that is the target of a queued
  * job in the player's job queue (a building waiting to be built, a resource to
- * be chopped/mined, etc.). Pressing it asks the server to bump that entity's
- * first matching job to the front of the queue so it is worked next.
- *
- * The button is hidden when the targeting job is already at the front of the
- * queue, since there is nothing left to prioritise.
+ * be chopped/mined, etc.). Pressing it prioritises every job on that entity.
+ * The button is hidden when there are none left to prioritise.
  */
 export class PrioritiseJobSelectionProvider implements ActorSelectionProvider {
     provideButtons(
@@ -42,13 +39,7 @@ export class PrioritiseJobSelectionProvider implements ActorSelectionProvider {
             return emptySelection;
         }
 
-        // Show the button only when a queued job targets this entity and it is
-        // not already at the front (index 0). index -1 (no job) and index 0
-        // (already next up) both leave nothing to prioritise.
-        const index = jobQueue.jobs.findIndex((job) =>
-            isTargetOfJob(job, entity),
-        );
-        if (index <= 0) {
+        if (findJobsToPrioritise(jobQueue, entity).length === 0) {
             return emptySelection;
         }
 

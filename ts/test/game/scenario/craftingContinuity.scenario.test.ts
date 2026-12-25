@@ -15,7 +15,14 @@ import {
 import { carpenter } from "../../../src/data/building/wood/carpenter.ts";
 import { planksRecipe } from "../../../src/data/crafting/recipes/carpenterRecipes.ts";
 import { woodResourceItem } from "../../../src/data/inventory/items/resources.ts";
-import { createCraftingJob } from "../../../src/game/job/craftingJob.ts";
+import { EnergyComponentId } from "../../../src/game/component/energyComponent.ts";
+import {
+    CraftingJobId,
+    createCraftingJob,
+} from "../../../src/game/job/craftingJob.ts";
+import { JobPriority } from "../../../src/game/job/jobPriority.ts";
+import { getJobForWorker } from "../../../src/game/job/jobQuery.ts";
+import { MoveToJob } from "../../../src/game/job/moveToPointJob.ts";
 
 const CARPENTER: Point = { x: 14, y: 12 };
 const CRAFTS = 3;
@@ -47,6 +54,18 @@ function stockWood(entity: Entity): void {
         woodResourceItem,
         WOOD_NEEDED,
     );
+}
+
+/** The crafter has finished one craft and has not yet picked its next job. */
+function yardAfterFirstCraft(): ReturnType<typeof carpentersYard> {
+    const yard = carpentersYard();
+    const { harness, building } = yard;
+    building.requireEcsComponent(OutputPolicyComponentId).policy =
+        OutputPolicy.Drop;
+    stockWood(building);
+    const queue = harness.root.requireEcsComponent(JobQueueComponentId);
+    harness.tickUntil(() => queue.jobs.length < CRAFTS, 30);
+    return yard;
 }
 
 /** Tick until `done` and return every worker who claimed one of the crafts. */
@@ -161,5 +180,40 @@ describe("crafting continuity scenario tests", () => {
             PLANKS_MADE,
         );
         assert.deepStrictEqual(claimants, ["crafter"]);
+    });
+
+    it("goes back to its crafts past an ordinary job that is nearer", () => {
+        const { harness, crafter } = yardAfterFirstCraft();
+        crafter.worldPosition = { x: 10, y: 12 };
+        harness.queueJob(MoveToJob(crafter, { x: 9, y: 12 }));
+
+        harness.tickUntil(() => getJobForWorker(crafter) !== null, 10);
+
+        assert.strictEqual(getJobForWorker(crafter)?.id, CraftingJobId);
+    });
+
+    it("hands the crafts over when a prioritised job takes the crafter away", () => {
+        const { harness, crafter } = yardAfterFirstCraft();
+        const helper = harness.addWorker("helper", { x: 14, y: 16 });
+        const errand = MoveToJob(crafter, { x: 38, y: 30 });
+        errand.priority = JobPriority.Prioritised;
+        harness.queueJob(errand);
+
+        harness.tickUntil(() => getJobForWorker(helper) !== null, 10);
+
+        assert.strictEqual(getJobForWorker(crafter), errand);
+        assert.strictEqual(getJobForWorker(helper)?.id, CraftingJobId);
+    });
+
+    it("hands the crafts over when the crafter goes to sleep between them", () => {
+        const { harness, crafter } = yardAfterFirstCraft();
+        const helper = harness.addWorker("helper", { x: 14, y: 16 });
+        const energy = crafter.requireEcsComponent(EnergyComponentId);
+        energy.energy = energy.maxEnergy * 0.05;
+
+        harness.tickUntil(() => getJobForWorker(helper) !== null, 10);
+
+        assert.strictEqual(getJobForWorker(helper)?.id, CraftingJobId);
+        assert.strictEqual(getJobForWorker(crafter), null);
     });
 });
